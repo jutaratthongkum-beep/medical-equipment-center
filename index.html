@@ -1,0 +1,2216 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ศูนย์เครื่องมือแพทย์ | เช็กประจำวัน ยืม-คืน แจ้งซ่อม</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap');
+
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Sarabun', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      margin: 0;
+    }
+    .font-num { font-family: 'Inter', 'Sarabun', sans-serif; font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+    .nav-item.active {
+      background-color: #f0fdfa;
+      color: #0f766e;
+      font-weight: 600;
+      border-right: 3px solid #0f766e;
+    }
+    .mobile-nav-item.active { color: #0f766e; font-weight: 600; }
+
+    .tab-panel { display: none; animation: fadeIn 0.18s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .a4-paper {
+      background: #fff;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+      border: 1px solid #e2e8f0;
+      width: 100%;
+      max-width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto;
+      padding: 14mm 12mm;
+      display: flex;
+      flex-direction: column;
+    }
+    .a4-paper.landscape {
+      max-width: 297mm;
+      min-height: 210mm;
+      padding: 10mm 10mm;
+    }
+
+    .sig-block { break-inside: avoid; page-break-inside: avoid; }
+    table tr { break-inside: avoid; page-break-inside: avoid; }
+
+    @page {
+      size: A4 portrait;
+      margin: 10mm 12mm;
+    }
+
+    @media print {
+      html, body { background: #fff !important; width: 100%; }
+      #sidebar, #topbar, #mobile-nav, #report-controls, .no-print, #toast-container { display: none !important; }
+      #main-content { margin: 0 !important; padding: 0 !important; max-width: none !important; width: 100% !important; }
+      .tab-panel { display: none !important; }
+      #tab-reports { display: block !important; }
+      .a4-paper {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: none !important;
+        min-height: auto !important;
+        border-radius: 0 !important;
+      }
+      #report-preview thead { display: table-header-group; }
+    }
+  </style>
+  <style id="dynamic-page-orientation">@page { size: A4 portrait; margin: 10mm 12mm; }</style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+
+  <!-- Desktop Sidebar -->
+  <aside id="sidebar" class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
+    <div class="px-5 py-5 border-b border-slate-100 flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+        <i data-lucide="stethoscope" class="w-5 h-5"></i>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-base font-bold text-slate-900 leading-tight truncate">ศูนย์เครื่องมือแพทย์</h1>
+        <p class="text-xs text-teal-700 font-medium truncate">รพ.สิงหนคร · Infusion Pump (12)</p>
+      </div>
+    </div>
+
+    <nav class="flex-1 py-4 space-y-1 overflow-y-auto">
+      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-item active w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 hover:bg-slate-50 transition-colors">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+        <span>ภาพรวมระบบ</span>
+      </button>
+      <button onclick="switchTab('daily-check')" data-tab="daily-check" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 hover:bg-slate-50 transition-colors justify-between">
+        <span class="flex items-center gap-3"><i data-lucide="clipboard-check" class="w-4 h-4"></i><span>เช็กอุปกรณ์ประจำวัน</span></span>
+        <span id="badge-unchecked" class="px-1.5 py-0.5 text-[11px] font-num font-semibold rounded-full bg-amber-100 text-amber-800">0</span>
+      </button>
+      <button onclick="switchTab('borrow-return')" data-tab="borrow-return" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 hover:bg-slate-50 transition-colors justify-between">
+        <span class="flex items-center gap-3"><i data-lucide="arrow-left-right" class="w-4 h-4"></i><span>ระบบยืม-คืน</span></span>
+        <span id="badge-borrowed" class="px-1.5 py-0.5 text-[11px] font-num font-semibold rounded-full bg-teal-100 text-teal-800">0</span>
+      </button>
+      <button onclick="switchTab('repairs')" data-tab="repairs" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 hover:bg-slate-50 transition-colors justify-between">
+        <span class="flex items-center gap-3"><i data-lucide="wrench" class="w-4 h-4"></i><span>ระบบแจ้งซ่อม</span></span>
+        <span id="badge-repairs" class="px-1.5 py-0.5 text-[11px] font-num font-semibold rounded-full bg-rose-100 text-rose-700">0</span>
+      </button>
+      <button onclick="switchTab('inventory')" data-tab="inventory" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 hover:bg-slate-50 transition-colors">
+        <i data-lucide="boxes" class="w-4 h-4"></i>
+        <span>ทะเบียนเครื่องมือ (รูปจริง)</span>
+      </button>
+      <button onclick="switchTab('reports')" data-tab="reports" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 hover:bg-slate-50 transition-colors">
+        <i data-lucide="printer" class="w-4 h-4"></i>
+        <span>พิมพ์รายงาน (A4)</span>
+      </button>
+      <button onclick="switchTab('staff')" data-tab="staff" class="nav-item w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 hover:bg-slate-50 transition-colors">
+        <i data-lucide="users" class="w-4 h-4"></i>
+        <span>จัดการเจ้าหน้าที่</span>
+      </button>
+    </nav>
+
+    <div class="p-4 border-t border-slate-100 bg-slate-50/70 space-y-2.5">
+      <div>
+        <label for="active-staff" class="block text-[11px] text-slate-500">ผู้ใช้งานปัจจุบัน</label>
+        <select id="active-staff" onchange="onStaffChange(this.value)" class="w-full mt-0.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-teal-600">
+          <option value="พว.วราชัย บุญเพ็ญ">พว.วราชัย บุญเพ็ญ</option>
+          <option value="พว.สมใจ ใจดี">พว.สมใจ ใจดี</option>
+          <option value="นวก.ธีรพล รักงาน">นวก.ธีรพล รักงาน</option>
+          <option value="จพ.สุดารัตน์ มั่นคง">จพ.สุดารัตน์ มั่นคง</option>
+        </select>
+      </div>
+      <button onclick="switchTab('staff')" class="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-[11px] font-semibold text-teal-800">
+        <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> เพิ่ม / ลบเจ้าหน้าที่
+      </button>
+      <button onclick="openSettingsModal()" class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-700">
+        <span class="flex items-center gap-1.5"><span id="conn-dot" class="w-2 h-2 rounded-full bg-amber-400"></span><span id="conn-label">โหมดตัวอย่าง / ตั้งค่า Sheet</span></span>
+        <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-400"></i>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Area -->
+  <div class="flex-1 lg:pl-64 flex flex-col min-h-screen">
+    <header id="topbar" class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="lg:hidden w-9 h-9 rounded-lg bg-teal-700 text-white flex items-center justify-center shrink-0">
+          <i data-lucide="stethoscope" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <h2 id="page-title" class="text-base sm:text-lg font-bold text-slate-900 truncate">ภาพรวมศูนย์เครื่องมือแพทย์</h2>
+          <p id="page-subtitle" class="text-xs text-slate-500 truncate hidden sm:block">Infusion pump 12 เครื่องจริง · พร้อมเชื่อมต่อ Google Sheets + Drive</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="switchTab('staff')" title="จัดการเจ้าหน้าที่" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition-colors">
+          <i data-lucide="users" class="w-4 h-4 text-teal-700"></i>
+          <span class="hidden md:inline">เจ้าหน้าที่</span>
+        </button>
+        <button onclick="openRepairModal()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-semibold transition-colors">
+          <i data-lucide="wrench" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">แจ้งซ่อม</span>
+        </button>
+        <button onclick="openBorrowModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold transition-colors shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>ทำรายการยืม</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="main-content" class="flex-1 p-4 sm:p-6 pb-24 lg:pb-8 max-w-7xl w-full mx-auto">
+
+      <!-- ============ DASHBOARD ============ -->
+      <section id="tab-dashboard" class="tab-panel active space-y-5">
+        <div id="dashboard-alerts" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4" id="kpi-grid"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">สถานะและการใช้งาน Infusion Pump ทั้ง 12 เครื่อง</h3>
+                <p class="text-xs text-slate-500">อัปเดตสดตามการยืม-คืน และใบแจ้งซ่อม</p>
+              </div>
+              <button onclick="switchTab('inventory')" class="text-xs font-semibold text-teal-700 hover:underline">ดูรูปทั้งหมด →</button>
+            </div>
+            <div id="dashboard-gallery" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2.5"></div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 p-5">
+            <h3 class="text-sm font-bold text-slate-900 mb-1">สัดส่วนสถานะเครื่องมือ</h3>
+            <p class="text-xs text-slate-500 mb-3">อัปเดตอัตโนมัติ</p>
+            <div class="relative h-48">
+              <canvas id="chart-status"></canvas>
+            </div>
+            <div id="status-legend" class="mt-3 space-y-1.5 text-xs"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">กำลังถูกยืม</h3>
+              <button onclick="switchTab('borrow-return')" class="text-xs font-semibold text-teal-700 hover:underline">ดูทั้งหมด →</button>
+            </div>
+            <div id="dashboard-active-loans" class="divide-y divide-slate-100"></div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">งานแจ้งซ่อมที่รอดำเนินการ</h3>
+              <button onclick="switchTab('repairs')" class="text-xs font-semibold text-rose-700 hover:underline">ดูทั้งหมด →</button>
+            </div>
+            <div id="dashboard-open-repairs" class="divide-y divide-slate-100"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ DAILY CHECK ============ -->
+      <section id="tab-daily-check" class="tab-panel space-y-5">
+        <div class="bg-white rounded-xl border border-slate-200 p-5">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">วันที่ตรวจเช็ก</label>
+                <input type="date" id="check-date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">รอบการตรวจเช็ก</label>
+                <select id="check-shift" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+                  <option value="เวรเช้า (08:30)">เวรเช้า (08:30 น.)</option>
+                  <option value="เวรบ่าย (16:00)">เวรบ่าย (16:00 น.)</option>
+                  <option value="เวรดึก (00:00)">เวรดึก (00:00 น.)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">ผู้ตรวจเช็ก (ใครเป็นคนเช็ก)</label>
+                <select id="check-inspector" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-teal-600">
+                  <option value="พว.วราชัย บุญเพ็ญ">พว.วราชัย บุญเพ็ญ</option>
+                  <option value="พว.สมใจ ใจดี">พว.สมใจ ใจดี</option>
+                  <option value="นวก.ธีรพล รักงาน">นวก.ธีรพล รักงาน</option>
+                  <option value="จพ.สุดารัตน์ มั่นคง">จพ.สุดารัตน์ มั่นคง</option>
+                </select>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="markAllCheckOk()" class="px-3 py-2 rounded-lg border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 text-xs sm:text-sm font-medium whitespace-nowrap">ติ๊กปกติทั้งหมด</button>
+              <button onclick="saveDailyCheckBatch()" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shadow-sm">
+                <i data-lucide="save" class="w-4 h-4"></i> บันทึกผลเช็ก
+              </button>
+            </div>
+          </div>
+          <div id="daily-check-progress" class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs"></div>
+          <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs">
+              <button type="button" onclick="setCheckFilter('all')" data-chk-filter="all" class="chk-filter-btn px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-sm">ทั้งหมด</button>
+              <button type="button" onclick="setCheckFilter('unchecked')" data-chk-filter="unchecked" class="chk-filter-btn px-2.5 py-1 rounded-md font-medium text-slate-600">ยังไม่เช็กวันนี้</button>
+              <button type="button" onclick="setCheckFilter('checked')" data-chk-filter="checked" class="chk-filter-btn px-2.5 py-1 rounded-md font-medium text-slate-600">เช็กแล้ว</button>
+            </div>
+            <button type="button" onclick="openDailyReportFiltered()" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5">
+              <i data-lucide="printer" class="w-3.5 h-3.5 text-teal-700"></i> พิมพ์ใบเช็ก (ตามตัวกรอง)
+            </button>
+          </div>
+        </div>
+
+        <div id="daily-check-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-100 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900">ประวัติการตรวจเช็กย้อนหลัง</h3>
+              <button onclick="openDailyReportFiltered()" class="text-xs font-semibold text-teal-700 hover:underline inline-flex items-center gap-1"><i data-lucide="printer" class="w-3.5 h-3.5"></i> พิมพ์ใบเช็กที่กรองอยู่</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+              <input type="date" id="hist-date" onchange="renderDailyHistory()" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white" />
+              <select id="hist-shift" onchange="renderDailyHistory()" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+                <option value="all">ทุกรอบเวร</option>
+                <option value="เวรเช้า (08:30)">เวรเช้า (08:30)</option>
+                <option value="เวรบ่าย (16:00)">เวรบ่าย (16:00)</option>
+                <option value="เวรดึก (00:00)">เวรดึก (00:00)</option>
+              </select>
+              <select id="hist-equip" onchange="renderDailyHistory()" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+                <option value="all">ทุกเครื่องมือ</option>
+              </select>
+              <button type="button" onclick="clearHistoryFilters()" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-600 font-medium">แสดงทั้งหมด (ล้างตัวกรอง)</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
+                <tr>
+                  <th class="px-4 py-3">วันที่ / รอบ</th>
+                  <th class="px-4 py-3">อุปกรณ์</th>
+                  <th class="px-4 py-3">ผลเช็ก</th>
+                  <th class="px-4 py-3">ผู้เช็ก</th>
+                  <th class="px-4 py-3">หมายเหตุ</th>
+                </tr>
+              </thead>
+              <tbody id="daily-check-history" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ BORROW & RETURN ============ -->
+      <section id="tab-borrow-return" class="tab-panel space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="inline-flex rounded-lg bg-slate-200/70 p-1 w-fit">
+            <button onclick="setLoanFilter('all')" data-loan-filter="all" class="loan-filter-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm">ทั้งหมด</button>
+            <button onclick="setLoanFilter('borrowed')" data-loan-filter="borrowed" class="loan-filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600">กำลังยืม</button>
+            <button onclick="setLoanFilter('overdue')" data-loan-filter="overdue" class="loan-filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600">เกินกำหนด</button>
+            <button onclick="setLoanFilter('returned')" data-loan-filter="returned" class="loan-filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600">คืนแล้ว</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1 sm:w-64">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="loan-search" oninput="renderLoans()" type="text" placeholder="ค้นหาผู้ยืม, ผู้ให้ยืม, อุปกรณ์..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+            <button onclick="openBorrowModal()" class="px-3.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs sm:text-sm font-semibold whitespace-nowrap">+ ยืมใหม่</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
+                <tr>
+                  <th class="px-4 py-3">เลขที่ / อุปกรณ์</th>
+                  <th class="px-4 py-3">ผู้ยืม &amp; หน่วยงาน</th>
+                  <th class="px-4 py-3">ผู้ให้ยืม / วันที่ยืม</th>
+                  <th class="px-4 py-3">กำหนดคืน</th>
+                  <th class="px-4 py-3">ผู้รับคืน / วันที่คืน</th>
+                  <th class="px-4 py-3">สถานะ</th>
+                  <th class="px-4 py-3 text-right">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="loans-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ REPAIRS ============ -->
+      <section id="tab-repairs" class="tab-panel space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="inline-flex rounded-lg bg-slate-200/70 p-1 w-fit">
+            <button onclick="setRepairFilter('all')" data-repair-filter="all" class="repair-filter-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm">ทั้งหมด</button>
+            <button onclick="setRepairFilter('open')" data-repair-filter="open" class="repair-filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600">แจ้งซ่อมใหม่</button>
+            <button onclick="setRepairFilter('in_progress')" data-repair-filter="in_progress" class="repair-filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600">กำลังซ่อม</button>
+            <button onclick="setRepairFilter('done')" data-repair-filter="done" class="repair-filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600">ซ่อมเสร็จแล้ว</button>
+          </div>
+          <button onclick="openRepairModal()" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 w-fit shadow-sm">
+            <i data-lucide="wrench" class="w-4 h-4"></i> เปิดใบแจ้งซ่อมใหม่
+          </button>
+        </div>
+
+        <div id="repairs-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- ============ INVENTORY ============ -->
+      <section id="tab-inventory" class="tab-panel space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative w-full sm:w-64">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="inv-search" oninput="renderInventory()" type="text" placeholder="ค้นหาเลขครุภัณฑ์ / ชื่อเครื่องมือ..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+            <select id="inv-status-filter" onchange="renderInventory()" class="px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg">
+              <option value="all">ทุกสถานะ</option>
+              <option value="available">พร้อมใช้</option>
+              <option value="borrowed">กำลังถูกยืม</option>
+              <option value="maintenance">รอซ่อม/กำลังซ่อม</option>
+            </select>
+          </div>
+          <button onclick="openAddEquipmentModal()" class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 w-fit">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> เพิ่มเครื่องมือใหม่
+          </button>
+        </div>
+
+        <div id="inventory-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- ============ REPORTS ============ -->
+      <section id="tab-reports" class="tab-panel space-y-5">
+        <div id="report-controls" class="bg-white rounded-xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="text-xs font-semibold text-slate-600">รูปแบบรายงาน:</label>
+            <button onclick="setReportMode('slip')" data-report="slip" class="report-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-700 text-white">ใบยืม-คืน</button>
+            <button onclick="setReportMode('repair')" data-report="repair" class="report-mode-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700">ใบแจ้งซ่อม</button>
+            <button onclick="setReportMode('daily')" data-report="daily" class="report-mode-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700">เช็กรายวัน (แนวนอน)</button>
+            <button onclick="setReportMode('daily_monthly')" data-report="daily_monthly" class="report-mode-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700">เช็กรายเดือน 1-31 (แนวนอน)</button>
+            <button onclick="setReportMode('monthly')" data-report="monthly" class="report-mode-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700">สรุปยืม-คืน</button>
+            <select id="report-item-select" onchange="renderReport()" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"></select>
+            <input type="date" id="report-daily-date" onchange="renderReport()" class="hidden px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white" />
+            <input type="month" id="report-daily-month" value="2026-12" onchange="renderReport()" class="hidden px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white" />
+            <select id="report-daily-shift" onchange="renderReport()" class="hidden px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white">
+              <option value="all">ทุกรอบเวร</option>
+              <option value="เวรเช้า (08:30)">เวรเช้า (08:30)</option>
+              <option value="เวรบ่าย (16:00)">เวรบ่าย (16:00)</option>
+              <option value="เวรดึก (00:00)">เวรดึก (00:00)</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-edit-from-report" onclick="editCurrentReportItem()" class="px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5">
+              <i data-lucide="pencil" class="w-4 h-4"></i> แก้ไขใบนี้
+            </button>
+            <button onclick="window.print()" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 w-fit">
+              <i data-lucide="printer" class="w-4 h-4"></i> สั่งพิมพ์ / PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto pb-2"><div id="report-preview" class="a4-paper rounded-xl"></div></div>
+      </section>
+
+      <!-- ============ STAFF MANAGEMENT ============ -->
+      <section id="tab-staff" class="tab-panel space-y-5">
+        <div class="bg-white rounded-xl border border-slate-200 p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-1">เพิ่มเจ้าหน้าที่ในวอร์ด</h3>
+          <p class="text-xs text-slate-500 mb-4">รายชื่อที่เพิ่มจะไปปรากฏในทุกช่องเลือกชื่อ (ผู้เช็ก / ผู้ให้ยืม / ผู้รับคืน / ผู้แจ้งซ่อม) อัตโนมัติ</p>
+          <form onsubmit="submitAddStaff(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อ-สกุล *</label>
+              <input id="st-name" required type="text" placeholder="เช่น พว.กมลชนก ใจดี" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">ตำแหน่ง *</label>
+              <input id="st-position" required type="text" placeholder="เช่น พยาบาลวิชาชีพชำนาญการ" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">สิทธิ์การใช้งาน</label>
+              <select id="st-role" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white">
+                <option value="staff">เจ้าหน้าที่ทั่วไป (staff)</option>
+                <option value="admin">ผู้ดูแลระบบ (admin)</option>
+              </select>
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 shadow-sm">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> เพิ่มเจ้าหน้าที่
+            </button>
+          </form>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900">รายชื่อเจ้าหน้าที่ปัจจุบัน</h3>
+            <span id="staff-count" class="text-xs font-num font-semibold text-teal-700">0 คน</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-slate-500 text-xs uppercase">
+                <tr>
+                  <th class="px-5 py-3">รหัส</th>
+                  <th class="px-4 py-3">ชื่อ-สกุล</th>
+                  <th class="px-4 py-3">ตำแหน่ง</th>
+                  <th class="px-4 py-3">สิทธิ์</th>
+                  <th class="px-5 py-3 text-right">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="staff-table-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Nav -->
+  <nav id="mobile-nav" class="lg:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 flex items-center justify-around px-1 py-1.5">
+    <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-nav-item active flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] text-slate-500"><i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>ภาพรวม</span></button>
+    <button onclick="switchTab('daily-check')" data-tab="daily-check" class="mobile-nav-item flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] text-slate-500"><i data-lucide="clipboard-check" class="w-4 h-4"></i><span>เช็กวัน</span></button>
+    <button onclick="switchTab('borrow-return')" data-tab="borrow-return" class="mobile-nav-item flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] text-slate-500"><i data-lucide="arrow-left-right" class="w-4 h-4"></i><span>ยืม-คืน</span></button>
+    <button onclick="switchTab('repairs')" data-tab="repairs" class="mobile-nav-item flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] text-slate-500"><i data-lucide="wrench" class="w-4 h-4"></i><span>แจ้งซ่อม</span></button>
+    <button onclick="switchTab('inventory')" data-tab="inventory" class="mobile-nav-item flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] text-slate-500"><i data-lucide="boxes" class="w-4 h-4"></i><span>ทะเบียน</span></button>
+    <button onclick="switchTab('reports')" data-tab="reports" class="mobile-nav-item flex flex-col items-center gap-0.5 px-1.5 py-1 text-[10px] text-slate-500"><i data-lucide="printer" class="w-4 h-4"></i><span>รายงาน</span></button>
+    <button onclick="switchTab('staff')" data-tab="staff" class="mobile-nav-item flex flex-col items-center gap-0.5 px-1.5 py-1 text-[10px] text-slate-500"><i data-lucide="users" class="w-4 h-4"></i><span>จนท.</span></button>
+  </nav>
+
+  <!-- MODAL: BORROW -->
+  <div id="modal-borrow" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white">
+        <h3 class="text-base font-bold text-slate-900">ทำรายการยืมเครื่องมือแพทย์</h3>
+        <button onclick="closeModal('modal-borrow')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-borrow" onsubmit="submitBorrow(event)" class="p-5 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">อุปกรณ์ที่ต้องการยืม (เฉพาะเครื่องพร้อมใช้) *</label>
+          <select id="b-equip" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"></select>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อผู้ยืม *</label><input id="b-borrower" required type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">เบอร์โทร *</label><input id="b-phone" required type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">หน่วยงาน / หอผู้ป่วย *</label><input id="b-unit" required type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ผู้ให้ยืม / ผู้อนุมัติ *</label><select id="b-lender" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"><option>พว.วราชัย บุญเพ็ญ</option><option>พว.สมใจ ใจดี</option><option>นวก.ธีรพล รักงาน</option><option>จพ.สุดารัตน์ มั่นคง</option></select></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">วันที่ยืม *</label><input id="b-date" required type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">กำหนดคืน *</label><input id="b-due" required type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div><label class="block text-xs font-semibold text-slate-700 mb-1">อุปกรณ์เสริมที่ส่งมอบ / หมายเหตุ</label><input id="b-note" type="text" placeholder="เช่น เสาน้ำเกลือ + สายไฟครบ" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-borrow')" class="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-600">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold">ยืนยันการยืม</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: RETURN -->
+  <div id="modal-return" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">รับคืนเครื่องมือแพทย์</h3>
+        <button onclick="closeModal('modal-return')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitReturn(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="r-loan-id" />
+        <div id="r-summary" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ผู้รับคืน *</label><select id="r-receiver" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"><option>พว.วราชัย บุญเพ็ญ</option><option>พว.สมใจ ใจดี</option><option>นวก.ธีรพล รักงาน</option><option>จพ.สุดารัตน์ มั่นคง</option></select></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">วันที่รับคืน *</label><input id="r-date" required type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">สภาพตอนรับคืน *</label>
+          <select id="r-condition" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white">
+            <option value="ok">ปกติครบถ้วน → กลับเป็น "พร้อมใช้" ทันที</option>
+            <option value="damaged">ชำรุด → ตั้งเป็น "รอซ่อม" และเปิดใบแจ้งซ่อมอัตโนมัติ</option>
+            <option value="missing">อุปกรณ์ไม่ครบ → ตั้งเป็น "รอซ่อม" และเปิดใบแจ้งซ่อมอัตโนมัติ</option>
+          </select>
+        </div>
+        <div><label class="block text-xs font-semibold text-slate-700 mb-1">หมายเหตุการรับคืน</label><input id="r-note" type="text" placeholder="ระบุอาการหากชำรุด หรือจุดเก็บคืน" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-return')" class="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-600">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">ยืนยันรับคืน</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE REPAIR -->
+  <div id="modal-repair" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2"><i data-lucide="wrench" class="w-4 h-4 text-rose-600"></i> แจ้งซ่อมเครื่องมือแพทย์</h3>
+        <button onclick="closeModal('modal-repair')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-repair" onsubmit="submitRepair(event)" class="p-5 space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">เลือกเครื่องมือที่ชำรุด *</label>
+          <select id="rp-equip" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ผู้แจ้งซ่อม *</label><select id="rp-reporter" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"><option>พว.วราชัย บุญเพ็ญ</option><option>พว.สมใจ ใจดี</option><option>นวก.ธีรพล รักงาน</option><option>จพ.สุดารัตน์ มั่นคง</option></select></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">วันที่แจ้ง *</label><input id="rp-date" required type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">ระดับความเร่งด่วน *</label>
+          <select id="rp-urgency" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white">
+            <option value="normal">ปกติ (ใช้งานทดแทนได้)</option>
+            <option value="urgent">ด่วน (ต้องใช้งานเร็วๆ นี้)</option>
+            <option value="critical">ฉุกเฉิน (กระทบผู้ป่วย/ไม่มีเครื่องสำรอง)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">อาการเสีย / รายละเอียดปัญหา *</label>
+          <textarea id="rp-symptom" required rows="3" placeholder="เช่น หน้าจอขึ้น Alarm Air in line ตลอด, แบตเตอรี่เสื่อมไม่เก็บไฟ..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">แนบรูปอาการเสีย (ถ้ามี · ย่อขนาดอัตโนมัติเข้า Drive)</label>
+          <input id="rp-photo" type="file" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-repair')" class="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-600">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">ส่งใบแจ้งซ่อม</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: UPDATE REPAIR -->
+  <div id="modal-update-repair" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">อัปเดตงานซ่อม / ตรวจรับหลังซ่อม</h3>
+        <button onclick="closeModal('modal-update-repair')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitUpdateRepair(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="ur-id" />
+        <div id="ur-summary" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs"></div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">สถานะงานซ่อม *</label>
+          <select id="ur-status" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white">
+            <option value="in_progress">กำลังซ่อม / ส่งช่างภายนอก</option>
+            <option value="done">ซ่อมเสร็จแล้ว → นำเครื่องกลับเป็น "พร้อมใช้"</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ช่าง / บริษัทซ่อม</label><input id="ur-tech" type="text" placeholder="เช่น ฝ่ายช่าง / WORLD MED" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ค่าซ่อม (บาท)</label><input id="ur-cost" type="number" min="0" placeholder="0" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">วันที่เสร็จ / อัปเดต</label><input id="ur-date" type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ผู้ตรวจรับหลังซ่อม</label><select id="ur-receiver" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"><option>พว.วราชัย บุญเพ็ญ</option><option>พว.สมใจ ใจดี</option><option>นวก.ธีรพล รักงาน</option><option>จพ.สุดารัตน์ มั่นคง</option></select></div>
+        </div>
+        <div><label class="block text-xs font-semibold text-slate-700 mb-1">บันทึกการแก้ไข / อะไหล่ที่เปลี่ยน</label><input id="ur-note" type="text" placeholder="เช่น เปลี่ยนแบตเตอรี่ใหม่ ทดสอบ Rate ปกติ" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-update-repair')" class="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-600">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold">บันทึกสถานะซ่อม</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD EQUIPMENT -->
+  <div id="modal-add-equip" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">เพิ่มเครื่องมือแพทย์ใหม่</h3>
+        <button onclick="closeModal('modal-add-equip')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitAddEquipment(event)" class="p-5 space-y-3.5">
+        <div><label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อเครื่องมือ / รุ่น *</label><input id="e-name" required type="text" placeholder="เช่น Infusion pump เครื่องที่ 13" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">เลขครุภัณฑ์ *</label><input id="e-asset" required type="text" placeholder="6515-003-0021/xx" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">หมวดหมู่</label><input id="e-cat" type="text" value="เครื่องให้สารน้ำทางหลอดเลือด" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ที่จัดเก็บ / หน่วยงาน</label><input id="e-loc" type="text" value="รพ.สิงหนคร" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ครบกำหนดสอบเทียบ</label><input id="e-cal" type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div><label class="block text-xs font-semibold text-slate-700 mb-1">อุปกรณ์เสริม</label><input id="e-acc" type="text" placeholder="เสาน้ำเกลือ/สายไฟ" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">รูปอุปกรณ์ (ย่อขนาดอัตโนมัติลง Google Drive)</label>
+          <input id="e-photo" type="file" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-teal-50 file:text-teal-800 hover:file:bg-teal-100" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-add-equip')" class="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-600">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold">บันทึกทะเบียน</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SETTINGS (GAS URL) -->
+  <div id="modal-settings" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">เชื่อมต่อ Google Sheets (Apps Script)</h3>
+        <button onclick="closeModal('modal-settings')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">นำ <strong>Web App URL</strong> จากการ Deploy ไฟล์ <code class="bg-slate-100 px-1 rounded">Code.gs</code> มาวางที่นี่ เพื่อบันทึกและดึงข้อมูลจริงจาก Google Sheets (ไม่ต้องสร้างโฟลเดอร์ Drive เอง)</p>
+      <input id="gas-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg font-num focus:outline-none focus:ring-2 focus:ring-teal-600" />
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="clearGasUrl()" class="px-3 py-2 rounded-lg border border-slate-200 text-xs text-slate-600">ใช้โหมดตัวอย่าง</button>
+        <button type="button" onclick="saveGasUrl()" class="px-4 py-2 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">บันทึก &amp; ซิงก์ข้อมูล</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMAGE ZOOM -->
+  <div id="modal-img" onclick="closeModal('modal-img')" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/80 backdrop-blur-sm p-4 cursor-zoom-out">
+    <div class="max-w-3xl w-full space-y-2 text-center" onclick="event.stopPropagation()">
+      <img id="zoom-img" src="" alt="" class="w-full max-h-[80vh] object-contain rounded-xl shadow-2xl bg-black" />
+      <p id="zoom-caption" class="text-sm text-white font-semibold"></p>
+      <button onclick="closeModal('modal-img')" class="px-4 py-1.5 rounded-full bg-white/90 text-slate-900 text-xs font-semibold">ปิดภาพ</button>
+    </div>
+  </div>
+
+
+  <!-- MODAL: EDIT LOAN -->
+  <div id="modal-edit-loan" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2"><i data-lucide="pencil" class="w-4 h-4 text-amber-600"></i> แก้ไขรายการยืม-คืน</h3>
+        <button onclick="closeModal('modal-edit-loan')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitEditLoan(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="el-id" />
+        <div id="el-summary" class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อผู้ยืม *</label><input id="el-borrower" required type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">เบอร์โทร *</label><input id="el-phone" required type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">หน่วยงาน / หอผู้ป่วย *</label><input id="el-unit" required type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ผู้ให้ยืม *</label><input id="el-lender" required type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">วันที่ยืม *</label><input id="el-date" required type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">กำหนดคืน *</label><input id="el-due" required type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div id="el-return-fields" class="hidden grid grid-cols-2 gap-3 pt-1 border-t border-slate-100">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ผู้รับคืน</label><input id="el-receiver" type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">วันที่รับคืน</label><input id="el-return-date" type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div><label class="block text-xs font-semibold text-slate-700 mb-1">หมายเหตุ / อุปกรณ์เสริม</label><input id="el-note" type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-edit-loan')" class="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-600">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold">บันทึกการแก้ไข</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT REPAIR -->
+  <div id="modal-edit-repair" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2"><i data-lucide="pencil" class="w-4 h-4 text-amber-600"></i> แก้ไขใบแจ้งซ่อม</h3>
+        <button onclick="closeModal('modal-edit-repair')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitEditRepair(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="er-id" />
+        <div id="er-summary" class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800"></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ผู้แจ้งซ่อม *</label><input id="er-reporter" required type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">วันที่แจ้ง *</label><input id="er-date" required type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">ความเร่งด่วน</label>
+          <select id="er-urgency" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white">
+            <option value="normal">ปกติ</option>
+            <option value="urgent">ด่วน</option>
+            <option value="critical">ฉุกเฉิน</option>
+          </select>
+        </div>
+        <div><label class="block text-xs font-semibold text-slate-700 mb-1">อาการเสีย *</label><textarea id="er-symptom" required rows="3" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"></textarea></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ช่าง / บริษัทซ่อม</label><input id="er-tech" type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ค่าซ่อม (บาท)</label><input id="er-cost" type="number" min="0" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div><label class="block text-xs font-semibold text-slate-700 mb-1">บันทึกการแก้ไข</label><input id="er-note" type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-edit-repair')" class="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-600">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold">บันทึกการแก้ไข</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: EDIT EQUIPMENT -->
+  <div id="modal-edit-equip" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between sticky top-0 bg-white">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2"><i data-lucide="pencil" class="w-4 h-4 text-amber-600"></i> แก้ไขข้อมูลเครื่องมือ</h3>
+        <button onclick="closeModal('modal-edit-equip')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="submitEditEquipment(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="ee-id" />
+        <div><label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อเครื่องมือ / รุ่น *</label><input id="ee-name" required type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">เลขครุภัณฑ์ *</label><input id="ee-asset" required type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-num" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">สถานที่จัดเก็บ</label><input id="ee-loc" type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">หมวดหมู่</label><input id="ee-cat" type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+          <div><label class="block text-xs font-semibold text-slate-700 mb-1">ครบกำหนดสอบเทียบ</label><input id="ee-cal" type="date" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        </div>
+        <div><label class="block text-xs font-semibold text-slate-700 mb-1">อุปกรณ์เสริม</label><input id="ee-acc" type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        <div><label class="block text-xs font-semibold text-slate-700 mb-1">หมายเหตุ</label><input id="ee-note" type="text" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg" /></div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-edit-equip')" class="px-4 py-2 rounded-lg border border-slate-200 text-sm text-slate-600">ยกเลิก</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold">บันทึกการแก้ไข</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container" class="fixed bottom-20 lg:bottom-5 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // วาง Web App URL ของ Google Apps Script ที่นี่ได้เลยเมื่อต้องการเชื่อมถาวร
+    const DEFAULT_GAS_URL = "";
+    const TODAY = '2026-12-23';
+
+    function getGasUrl() {
+      try { return localStorage.getItem('med_gas_url') || DEFAULT_GAS_URL; } catch (_) { return DEFAULT_GAS_URL; }
+    }
+
+    let state = {
+      activeStaff: 'พว.วราชัย บุญเพ็ญ',
+      loanFilter: 'all',
+      repairFilter: 'all',
+      reportMode: 'slip',
+      checkFilter: 'all',
+      draftChecks: {},
+      staff: [
+        { staff_id: 'ST-01', full_name: 'พว.วราชัย บุญเพ็ญ', position: 'พยาบาลวิชาชีพชำนาญการ', role: 'admin', active: 'TRUE' },
+        { staff_id: 'ST-02', full_name: 'พว.สมใจ ใจดี', position: 'พยาบาลวิชาชีพปฏิบัติการ', role: 'staff', active: 'TRUE' },
+        { staff_id: 'ST-03', full_name: 'นวก.ธีรพล รักงาน', position: 'นักวิชาการสาธารณสุข', role: 'staff', active: 'TRUE' },
+        { staff_id: 'ST-04', full_name: 'จพ.สุดารัตน์ มั่นคง', position: 'เจ้าพนักงานสาธารณสุข', role: 'staff', active: 'TRUE' }
+      ],
+      equipment: [
+        { equip_id: 'EQ-001', asset_no: '6515-003-0021/10', name: 'Infusion pump เครื่องที่ 1 (ENMIND EN-V7)', category: 'เครื่องให้สารน้ำทางหลอดเลือด', location: 'รพ.สิงหนคร', status: 'available', last_check_date: '2026-12-23', last_check_by: 'พว.วราชัย บุญเพ็ญ', last_check_status: 'ok', cal_due_date: '', accessories: 'เสาน้ำเกลือ/สายไฟ', image_url: 'images/EQ-001.jpg', note: 'สติกเกอร์สอบเทียบ GMC' },
+        { equip_id: 'EQ-002', asset_no: '6515-003-0021/3x', name: 'Infusion pump เครื่องที่ 2 (ENMIND EN-V7)', category: 'เครื่องให้สารน้ำทางหลอดเลือด', location: 'รพ.สิงหนคร', status: 'borrowed', last_check_date: '2026-12-22', last_check_by: 'พว.สมใจ ใจดี', last_check_status: 'ok', cal_due_date: '', accessories: 'เสาน้ำเกลือ/สายไฟ', image_url: 'images/EQ-002.jpg', note: 'บริจาคโดย แม่ชีรัชนี คุรุอำโพธิ์ (ตรวจเลขท้าย)' },
+        { equip_id: 'EQ-003', asset_no: '6515-003-0021/16', name: 'Infusion pump เครื่องที่ 3 (ENMIND EN-V7)', category: 'เครื่องให้สารน้ำทางหลอดเลือด', location: 'รพ.สิงหนคร', status: 'available', last_check_date: '2026-12-23', last_check_by: 'พว.สมใจ ใจดี', last_check_status: 'ok', cal_due_date: '2026-04-26', accessories: 'เสาน้ำเกลือ/สายไฟ', image_url: 'images/EQ-003.jpg', note: 'WORLD MED' },
+        { equip_id: 'EQ-004', asset_no: '6515-003-0021/35', name: 'Infusion pump เครื่องที่ 4 (ENMIND EN-V7)', category: 'เครื่องให้สารน้ำทางหลอดเลือด', location: 'รพ.สิงหนคร', status: 'available', last_check_date: '2026-12-22', last_check_by: 'นวก.ธีรพล รักงาน', last_check_status: 'ok', cal_due_date: '', accessories: 'เสาน้ำเกลือ/สายไฟ', image_url: 'images/EQ-004.jpg', note: '' },
+        { equip_id: 'EQ-005', asset_no: 'รอระบุเลขครุภัณฑ์', name: 'Infusion pump เครื่องที่ 5 (ENMIND EN-V7)', category: 'เครื่องให้สารน้ำทางหลอดเลือด', location: 'รพ.สิงหนคร', status: 'maintenance', last_check_date: '2026-12-23', last_check_by: 'นวก.ธีรพล รักงาน', last_check_status: 'issue', cal_due_date: '2026-04-25', accessories: 'เสาน้ำเกลือ/สายไฟ', image_url: 'images/EQ-005.jpg', note: 'สติกเกอร์เลขครุภัณฑ์เลือน · GMC' },
+        { equip_id: 'EQ-006', asset_no: '6515-003-0021/17', name: 'Infusion pump เครื่องที่ 6 (ENMIND EN-V7)', category: 'เครื่องให้สารน้ำทางหลอดเลือด', location: 'รพ.สิงหนคร', status: 'available', last_check_date: '2026-12-22', last_check_by: 'จพ.สุดารัตน์ มั่นคง', last_check_status: 'ok', cal_due_date: '2026-04-26', accessories: 'เสาน้ำเกลือ/สายไฟ', image_url: 'images/EQ-006.jpg', note: 'WORLD MED' },
+        { equip_id: 'EQ-007', asset_no: '6515-003-0021/34', name: 'Infusion pump เครื่องที่ 7 (ENMIND EN-V7)', category: 'เครื่องให้สารน้ำทางหลอดเลือด', location: 'รพ.สิงหนคร', status: 'available', last_check_date: '2026-12-22', last_check_by: 'พว.วราชัย บุญเพ็ญ', last_check_status: 'ok', cal_due_date: '', accessories: 'เสาน้ำเกลือ/สายไฟ', image_url: 'images/EQ-007.jpg', note: '' },
+        { equip_id: 'EQ-008', asset_no: '6515-003-0021/30', name: 'Infusion pump เครื่องที่ 8 (ENMIND EN-V7)', category: 'เครื่องให้สารน้ำทางหลอดเลือด', location: 'รพ.สิงหนคร', status: 'borrowed', last_check_date: '2026-12-21', last_check_by: 'พว.สมใจ ใจดี', last_check_status: 'ok', cal_due_date: '', accessories: 'เสาน้ำเกลือ/สายไฟ', image_url: 'images/EQ-008.jpg', note: 'บริจาคโดย หจก.กฤษณาปราโมทย์ เทรดดิ้ง' },
+        { equip_id: 'EQ-009', asset_no: '6515-003-0021/39', name: 'Infusion pump เครื่องที่ 9 (Mindray BeneFusion eVP)', category: 'เครื่องให้สารน้ำทางหลอดเลือด', location: 'รพ.สิงหนคร', status: 'available', last_check_date: '2026-12-23', last_check_by: 'พว.วราชัย บุญเพ็ญ', last_check_status: 'ok', cal_due_date: '', accessories: 'เสาน้ำเกลือ/สายไฟ', image_url: 'images/EQ-009.jpg', note: 'รุ่น Mindray BeneFusion eVP' },
+        { equip_id: 'EQ-010', asset_no: '6515-003-0021/24', name: 'Infusion pump เครื่องที่ 10 (ENMIND EN-V7)', category: 'เครื่องให้สารน้ำทางหลอดเลือด', location: 'รพ.สิงหนคร', status: 'available', last_check_date: '2026-12-22', last_check_by: 'จพ.สุดารัตน์ มั่นคง', last_check_status: 'ok', cal_due_date: '2026-04-25', accessories: 'เสาน้ำเกลือ/สายไฟ', image_url: 'images/EQ-010.jpg', note: 'GMC' },
+        { equip_id: 'EQ-011', asset_no: '6515-003-0021/3x', name: 'Infusion pump เครื่องที่ 11 (ENMIND EN-V7)', category: 'เครื่องให้สารน้ำทางหลอดเลือด', location: 'รพ.สิงหนคร', status: 'available', last_check_date: '2026-12-22', last_check_by: 'พว.สมใจ ใจดี', last_check_status: 'ok', cal_due_date: '', accessories: 'เสาน้ำเกลือ/สายไฟ', image_url: 'images/EQ-011.jpg', note: 'เลขท้ายตัดขอบในภาพ' },
+        { equip_id: 'EQ-012', asset_no: '6515-003-0021/18', name: 'Infusion pump เครื่องที่ 12 (ENMIND EN-V7)', category: 'เครื่องให้สารน้ำทางหลอดเลือด', location: 'รพ.สิงหนคร', status: 'available', last_check_date: '2026-12-22', last_check_by: 'นวก.ธีรพล รักงาน', last_check_status: 'ok', cal_due_date: '2026-04-26', accessories: 'เสาน้ำเกลือ/สายไฟ', image_url: 'images/EQ-012.jpg', note: 'WORLD MED' }
+      ],
+      loans: [
+        { loan_id: 'LN-261220-001', equip_id: 'EQ-002', borrower_name: 'หอผู้ป่วยในชาย', borrower_unit: 'เตียง 4', borrower_phone: '074-331-xxx', lender_name: 'พว.วราชัย บุญเพ็ญ', borrow_date: '2026-12-18', due_date: '2026-12-22', return_date: '', receiver_name: '', return_condition: '', note: 'ตัวอย่างรายการเกินกำหนดคืน', status: 'borrowed' },
+        { loan_id: 'LN-261222-002', equip_id: 'EQ-008', borrower_name: 'หอผู้ป่วยในหญิง', borrower_unit: 'เตียง 7', borrower_phone: '074-331-xxx', lender_name: 'พว.สมใจ ใจดี', borrow_date: '2026-12-22', due_date: '2026-12-27', return_date: '', receiver_name: '', return_condition: '', note: 'เสาน้ำเกลือ+สายไฟครบ', status: 'borrowed' },
+        { loan_id: 'LN-261215-001', equip_id: 'EQ-009', borrower_name: 'ห้องฉุกเฉิน ER', borrower_unit: 'เวรบ่าย', borrower_phone: '074-331-xxx', lender_name: 'จพ.สุดารัตน์ มั่นคง', borrow_date: '2026-12-15', due_date: '2026-12-18', return_date: '2026-12-18', receiver_name: 'พว.วราชัย บุญเพ็ญ', return_condition: 'ok', note: 'เช็ดฆ่าเชื้อเรียบร้อย', status: 'returned' }
+      ],
+      checks: [
+        { check_date: '2026-12-23', shift: 'เวรเช้า (08:30)', equip_id: 'EQ-001', inspector_name: 'พว.วราชัย บุญเพ็ญ', result: 'ok', remark: 'แบตเตอรี่ 100% ปุ่มกดปกติ' },
+        { check_date: '2026-12-23', shift: 'เวรเช้า (08:30)', equip_id: 'EQ-005', inspector_name: 'นวก.ธีรพล รักงาน', result: 'issue', remark: 'ตัวอย่าง: แจ้งเตือนแบตเสื่อม ส่งแจ้งซ่อมแล้ว' },
+        { check_date: '2026-12-23', shift: 'เวรเช้า (08:30)', equip_id: 'EQ-009', inspector_name: 'พว.วราชัย บุญเพ็ญ', result: 'ok', remark: 'Mindray หน้าจอปกติ พร้อมใช้' },
+        { check_date: '2026-12-22', shift: 'เวรเช้า (08:30)', equip_id: 'EQ-001', inspector_name: 'พว.สมใจ ใจดี', result: 'ok', remark: 'สภาพปกติ แบตเตอรี่เต็ม' },
+        { check_date: '2026-12-22', shift: 'เวรบ่าย (16:00)', equip_id: 'EQ-003', inspector_name: 'นวก.ธีรพล รักงาน', result: 'ok', remark: 'ทดสอบเปิด Rate ปกติ' },
+        { check_date: '2026-12-22', shift: 'เวรบ่าย (16:00)', equip_id: 'EQ-006', inspector_name: 'จพ.สุดารัตน์ มั่นคง', result: 'ok', remark: 'สายไฟครบ พร้อมใช้' },
+        { check_date: '2026-12-21', shift: 'เวรดึก (00:00)', equip_id: 'EQ-008', inspector_name: 'พว.สมใจ ใจดี', result: 'ok', remark: 'ประจำเวรดึก เรียบร้อย' },
+        { check_date: '2026-12-21', shift: 'เวรเช้า (08:30)', equip_id: 'EQ-010', inspector_name: 'พว.วราชัย บุญเพ็ญ', result: 'ok', remark: 'ป้ายสอบเทียบ GMC ปกติ' }
+      ],
+      repairs: [
+        { repair_id: 'RP-261223-001', equip_id: 'EQ-005', report_date: '2026-12-23', reporter_name: 'นวก.ธีรพล รักงาน', urgency: 'urgent', symptom: 'ตัวอย่าง: แบตเตอรี่เสื่อม ถอดปลั๊กแล้วเครื่องดับเร็ว', status: 'open', technician: '', cost: '', done_date: '', receiver_name: '', resolution_note: '', photo_url: '' }
+      ]
+    };
+
+    let statusChart = null;
+
+    // ============== API SYNC ==============
+    async function callGas(payload) {
+      const url = getGasUrl();
+      if (!url) return null;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'เชื่อมต่อ Google Sheets ไม่สำเร็จ');
+      return data;
+    }
+
+    async function syncFromSheet() {
+      const url = getGasUrl();
+      updateConnUI(!!url);
+      if (!url) return;
+      try {
+        showToast('กำลังโหลดข้อมูลจาก Google Sheets...');
+        const res = await fetch(url + '?action=getAll');
+        const data = await res.json();
+        if (data.ok && Array.isArray(data.equipment) && data.equipment.length) {
+          state.equipment = data.equipment;
+          state.loans = data.loans || [];
+          state.checks = data.checks || [];
+          state.repairs = data.repairs || [];
+          if (Array.isArray(data.staff) && data.staff.length) state.staff = data.staff;
+          renderAll();
+          showToast('ซิงก์ข้อมูลจาก Google Sheets เรียบร้อย');
+        }
+      } catch (err) {
+        showToast('ซิงก์ไม่สำเร็จ: ใช้ข้อมูลในเครื่องชั่วคราว', 'error');
+      }
+    }
+
+    function updateConnUI(connected) {
+      document.getElementById('conn-dot').className = connected ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-amber-400';
+      document.getElementById('conn-label').textContent = connected ? 'เชื่อมต่อ Google Sheets แล้ว' : 'โหมดตัวอย่าง / ตั้งค่า Sheet';
+    }
+
+    function openSettingsModal() {
+      document.getElementById('gas-url-input').value = getGasUrl();
+      showModal('modal-settings');
+    }
+    function saveGasUrl() {
+      const url = document.getElementById('gas-url-input').value.trim();
+      try { localStorage.setItem('med_gas_url', url); } catch (_) {}
+      closeModal('modal-settings');
+      syncFromSheet();
+    }
+    function clearGasUrl() {
+      try { localStorage.removeItem('med_gas_url'); } catch (_) {}
+      closeModal('modal-settings');
+      updateConnUI(false);
+      showToast('สลับเป็นโหมดตัวอย่างในเครื่องแล้ว');
+    }
+
+    // ============== HELPERS ==============
+    function compressImage(file, maxW = 800, quality = 0.78) {
+      return new Promise((resolve) => {
+        if (!file) return resolve('');
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function thaiDate(iso) {
+      if (!iso) return '-';
+      const p = String(iso).slice(0, 10).split('-');
+      if (p.length !== 3) return iso;
+      const m = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+      return `${Number(p[2])} ${m[Number(p[1]) - 1] || ''} ${Number(p[0]) + 543}`;
+    }
+
+    function getEquip(id) {
+      return state.equipment.find(e => e.equip_id === id) || { equip_id: id, asset_no: '-', name: id, image_url: '', accessories: '-' };
+    }
+
+    function getActiveLoan(equipId) {
+      return state.loans.find(l => l.equip_id === equipId && l.status === 'borrowed') || null;
+    }
+
+    function activeLoanBanner(equipId) {
+      const l = getActiveLoan(equipId);
+      if (!l) return '';
+      const od = isOverdue(l);
+      return `
+        <div class="rounded-lg border ${od ? 'border-rose-200 bg-rose-50 text-rose-900' : 'border-amber-200 bg-amber-50 text-amber-900'} px-2.5 py-2 text-[11px] space-y-0.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold truncate">ยืมโดย: ${l.borrower_name} (${l.borrower_unit || '-'})</span>
+            ${od ? '<span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-bold shrink-0">เกินกำหนด</span>' : ''}
+          </div>
+          <div class="text-[10px] ${od ? 'text-rose-700' : 'text-amber-800'}">
+            ผู้ให้ยืม: ${l.lender_name} · ยืม ${thaiDate(l.borrow_date)} · คืน ${thaiDate(l.due_date)}
+          </div>
+          <div class="pt-1 flex items-center gap-1.5">
+            <button type="button" onclick="openReturnModal('${l.loan_id}')" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-semibold">รับคืนที่นี่</button>
+            <button type="button" onclick="openReportItem('slip','${l.loan_id}')" class="px-2 py-0.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[10px] font-medium">ดูใบยืม</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function isOverdue(loan) {
+      return loan.status === 'borrowed' && loan.due_date && loan.due_date < TODAY;
+    }
+
+    function statusBadge(st, overdue = false) {
+      if (overdue) return '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">เกินกำหนด</span>';
+      if (st === 'available') return '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">พร้อมใช้</span>';
+      if (st === 'borrowed') return '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">กำลังยืม</span>';
+      if (st === 'maintenance') return '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">รอซ่อม</span>';
+      if (st === 'returned') return '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-700">คืนแล้ว</span>';
+      if (st === 'open') return '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">แจ้งซ่อมใหม่</span>';
+      if (st === 'in_progress') return '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">กำลังซ่อม</span>';
+      if (st === 'done') return '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">ซ่อมเสร็จแล้ว</span>';
+      return st;
+    }
+
+    function urgencyBadge(u) {
+      if (u === 'critical') return '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white">ฉุกเฉิน</span>';
+      if (u === 'urgent') return '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500 text-white">ด่วน</span>';
+      return '<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-200 text-slate-700">ปกติ</span>';
+    }
+
+    function showModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+    function zoomPhoto(src, caption) {
+      if (!src) return;
+      document.getElementById('zoom-img').src = src;
+      document.getElementById('zoom-caption').textContent = caption;
+      showModal('modal-img');
+    }
+    function showToast(msg, type = 'success') {
+      const c = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border-l-4 shadow-lg text-xs sm:text-sm font-medium ${type === 'error' ? 'bg-rose-700 text-white border-rose-300' : 'bg-slate-900 text-white border-teal-400'}`;
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3200);
+    }
+
+    function onStaffChange(val) {
+      state.activeStaff = val;
+      ['check-inspector','b-lender','r-receiver','rp-reporter','ur-receiver'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+      });
+      showToast(`สลับผู้ใช้งานเป็น ${val}`);
+    }
+
+    // ============== TABS ==============
+    const pageMeta = {
+      'dashboard': ['ภาพรวมศูนย์เครื่องมือแพทย์', 'Infusion pump 12 เครื่องจริง · พร้อมเชื่อมต่อ Google Sheets + Drive'],
+      'daily-check': ['เช็กอุปกรณ์ประจำวัน', 'บันทึกผู้ตรวจเช็ก สภาพความพร้อม และส่งแจ้งซ่อมได้ทันที'],
+      'borrow-return': ['ระบบยืม-คืนเครื่องมือแพทย์', 'บันทึกผู้ยืม ผู้ให้ยืม ผู้รับคืน และอัปเดตของกลับเข้าระบบอัตโนมัติ'],
+      'repairs': ['ระบบแจ้งซ่อมเครื่องมือแพทย์', 'ติดตามอาการเสีย สถานะซ่อม ค่าใช้จ่าย และผู้ตรวจรับหลังซ่อม'],
+      'inventory': ['ทะเบียนเครื่องมือ (รูปจริง)', 'รูปถ่ายจริงทั้ง 12 เครื่อง พร้อมเลขครุภัณฑ์และปุ่มเพิ่มเครื่องใหม่'],
+      'reports': ['พิมพ์รายงาน (A4)', 'ใบยืม-คืน, ใบแจ้งซ่อม, สรุปเช็กประจำวัน และสรุปยืม-คืน'],
+      'staff': ['จัดการเจ้าหน้าที่ในวอร์ด', 'เพิ่มหรือลบรายชื่อและตำแหน่งเจ้าหน้าที่เพื่อใช้ในทุกหน้าฟอร์ม']
+    };
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      document.querySelectorAll('.nav-item, .mobile-nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      document.getElementById('page-title').textContent = pageMeta[tab][0];
+      document.getElementById('page-subtitle').textContent = pageMeta[tab][1];
+      if (tab === 'reports') renderReport();
+      if (tab === 'dashboard') updateStatusChart();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      lucide.createIcons();
+    }
+
+    // ============== RENDER ALL ==============
+    function renderAll() {
+      const unchecked = state.equipment.filter(e => e.last_check_date !== TODAY).length;
+      const borrowed = state.loans.filter(l => l.status === 'borrowed').length;
+      const openRep = state.repairs.filter(r => r.status !== 'done').length;
+      document.getElementById('badge-unchecked').textContent = unchecked;
+      document.getElementById('badge-borrowed').textContent = borrowed;
+      document.getElementById('badge-repairs').textContent = openRep;
+
+      renderDashboard();
+      renderDailyCheck();
+      renderLoans();
+      renderRepairs();
+      renderInventory();
+      syncStaffDropdowns();
+      renderStaff();
+      populateReportSelect();
+      lucide.createIcons();
+    }
+
+    // ============== DASHBOARD ==============
+    function renderDashboard() {
+      const total = state.equipment.length;
+      const avail = state.equipment.filter(e => e.status === 'available').length;
+      const bor = state.equipment.filter(e => e.status === 'borrowed').length;
+      const maint = state.equipment.filter(e => e.status === 'maintenance').length;
+      const checkedToday = state.equipment.filter(e => e.last_check_date === TODAY).length;
+      const overdue = state.loans.filter(isOverdue);
+      const openRep = state.repairs.filter(r => r.status !== 'done');
+      const calSoon = state.equipment.filter(e => e.cal_due_date && e.cal_due_date <= '2027-01-31');
+
+      document.getElementById('dashboard-alerts').innerHTML = `
+        <div class="rounded-xl border ${overdue.length ? 'border-rose-200 bg-rose-50' : 'border-emerald-200 bg-emerald-50'} p-3.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-bold ${overdue.length ? 'text-rose-900' : 'text-emerald-900'}">${overdue.length ? `เกินกำหนดคืน ${overdue.length} รายการ` : 'ไม่มีรายการเกินกำหนดคืน'}</p>
+            <p class="text-[11px] ${overdue.length ? 'text-rose-700' : 'text-emerald-700'} truncate">${overdue.length ? overdue.map(l => getEquip(l.equip_id).name).join(', ') : 'ส่งคืนตรงเวลาทุกเครื่อง'}</p>
+          </div>
+          ${overdue.length ? `<button onclick="setLoanFilter('overdue');switchTab('borrow-return')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-semibold">ติดตาม</button>` : ''}
+        </div>
+        <div class="rounded-xl border ${openRep.length ? 'border-amber-200 bg-amber-50' : 'border-slate-200 bg-white'} p-3.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-slate-900">งานแจ้งซ่อมค้างอยู่ ${openRep.length} งาน</p>
+            <p class="text-[11px] text-slate-600 truncate">${openRep.length ? openRep.map(r => `${r.repair_id} (${getEquip(r.equip_id).asset_no})`).join(', ') : 'ทุกเครื่องใช้งานปกติ'}</p>
+          </div>
+          <button onclick="switchTab('repairs')" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 text-[11px] font-semibold">ดูซ่อม</button>
+        </div>
+        <div class="rounded-xl border border-sky-200 bg-sky-50 p-3.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-sky-900">ต้องตรวจ/สอบเทียบ: ${calSoon.length} เครื่อง</p>
+            <p class="text-[11px] text-sky-700 truncate">มีป้ายครบกำหนดสอบเทียบปี 2569</p>
+          </div>
+          <button onclick="switchTab('inventory')" class="px-2.5 py-1 rounded-lg bg-white border border-sky-300 text-sky-900 text-[11px] font-semibold">ตรวจสอบ</button>
+        </div>
+      `;
+
+      document.getElementById('kpi-grid').innerHTML = [
+        { label: 'เครื่องมือทั้งหมด', val: total, sub: 'Infusion Pump', color: 'text-slate-900' },
+        { label: 'พร้อมใช้งาน', val: avail, sub: 'ยืมได้ทันที', color: 'text-emerald-700' },
+        { label: 'กำลังถูกยืม', val: bor, sub: overdue.length ? `เกินกำหนด ${overdue.length}` : 'ในกำหนด', color: 'text-amber-700' },
+        { label: 'เช็กวันนี้แล้ว', val: `${checkedToday}/${total}`, sub: thaiDate(TODAY), color: 'text-teal-700' },
+        { label: 'รอซ่อม / แจ้งซ่อม', val: maint, sub: `${openRep.length} ใบงานเปิด`, color: 'text-rose-700' }
+      ].map(k => `
+        <div class="bg-white rounded-xl border border-slate-200 p-4">
+          <p class="text-xs text-slate-500 font-medium">${k.label}</p>
+          <p class="text-2xl font-bold font-num ${k.color} mt-1">${k.val}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">${k.sub}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('dashboard-gallery').innerHTML = state.equipment.slice(0, 12).map(e => `
+        <div onclick="zoomPhoto('${e.image_url}','${e.name} (${e.asset_no})')" class="group cursor-pointer rounded-lg border border-slate-200 overflow-hidden bg-slate-100 hover:border-teal-500 transition-all">
+          <div class="aspect-[4/3] overflow-hidden relative bg-slate-200">
+            ${e.image_url ? `<img src="${e.image_url}" alt="${e.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform" />` : ''}
+            <span class="absolute top-1 right-1 w-2.5 h-2.5 rounded-full border border-white ${e.status==='available'?'bg-emerald-500':e.status==='borrowed'?'bg-amber-500':'bg-rose-500'}"></span>
+          </div>
+          <div class="px-1.5 py-1 bg-white">
+            <p class="text-[10px] font-bold text-slate-800 truncate">${e.equip_id}</p>
+            <p class="text-[9px] font-num text-slate-500 truncate">${e.asset_no}</p>
+          </div>
+        </div>
+      `).join('');
+
+      const activeLoans = state.loans.filter(l => l.status === 'borrowed');
+      document.getElementById('dashboard-active-loans').innerHTML = activeLoans.length ? activeLoans.map(l => {
+        const eq = getEquip(l.equip_id);
+        return `
+          <div class="px-5 py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs sm:text-sm font-semibold text-slate-900 truncate">${eq.name}</p>
+              <p class="text-[11px] text-slate-500">ผู้ยืม: ${l.borrower_name} · กำหนดคืน ${thaiDate(l.due_date)}</p>
+            </div>
+            <button onclick="openReturnModal('${l.loan_id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold whitespace-nowrap">รับคืน</button>
+          </div>
+        `;
+      }).join('') : '<p class="px-5 py-6 text-center text-xs text-slate-400">ไม่มีรายการที่กำลังถูกยืม</p>';
+
+      document.getElementById('dashboard-open-repairs').innerHTML = openRep.length ? openRep.map(r => {
+        const eq = getEquip(r.equip_id);
+        return `
+          <div class="px-5 py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs sm:text-sm font-semibold text-slate-900 truncate">${eq.name} ${urgencyBadge(r.urgency)}</p>
+              <p class="text-[11px] text-slate-500 truncate">${r.symptom}</p>
+            </div>
+            <button onclick="openUpdateRepairModal('${r.repair_id}')" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold whitespace-nowrap">อัปเดต</button>
+          </div>
+        `;
+      }).join('') : '<p class="px-5 py-6 text-center text-xs text-slate-400">ไม่มีงานแจ้งซ่อมค้างอยู่</p>';
+
+      updateStatusChart();
+    }
+
+    function updateStatusChart() {
+      const avail = state.equipment.filter(e => e.status === 'available').length;
+      const bor = state.equipment.filter(e => e.status === 'borrowed').length;
+      const maint = state.equipment.filter(e => e.status === 'maintenance').length;
+      const ctx = document.getElementById('chart-status');
+      if (!ctx) return;
+      if (statusChart) statusChart.destroy();
+      statusChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: { labels: ['พร้อมใช้','กำลังยืม','รอซ่อม'], datasets: [{ data: [avail, bor, maint], backgroundColor: ['#10b981','#f59e0b','#f43f5e'], borderWidth: 2, borderColor: '#fff' }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '66%', plugins: { legend: { display: false } } }
+      });
+      document.getElementById('status-legend').innerHTML = [
+        ['พร้อมใช้งาน', avail, 'bg-emerald-500'],
+        ['กำลังถูกยืม', bor, 'bg-amber-500'],
+        ['รอซ่อม/ชำรุด', maint, 'bg-rose-500']
+      ].map(([l,v,d]) => `<div class="flex justify-between"><span class="flex items-center gap-2 text-slate-600"><span class="w-2.5 h-2.5 rounded-full ${d}"></span>${l}</span><span class="font-num font-bold">${v} เครื่อง</span></div>`).join('');
+    }
+
+    // ============== DAILY CHECK ==============
+    function renderDailyCheck() {
+      const d = document.getElementById('check-date').value || TODAY;
+      const done = state.equipment.filter(e => e.last_check_date === d).length;
+      const total = state.equipment.length;
+      const pct = total ? Math.round(done / total * 100) : 0;
+
+      document.getElementById('daily-check-progress').innerHTML = `
+        <span>ความคืบหน้า: <strong class="font-num text-teal-700">${done}/${total} เครื่อง (${pct}%)</strong></span>
+        <div class="w-full sm:w-56 h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-teal-600 rounded-full" style="width:${pct}%"></div></div>
+      `;
+
+      const filteredEquip = state.equipment.filter(eq => {
+        const isDone = eq.last_check_date === d;
+        if (state.checkFilter === 'unchecked') return !isDone;
+        if (state.checkFilter === 'checked') return isDone;
+        return true;
+      });
+      document.getElementById('daily-check-list').innerHTML = filteredEquip.length ? filteredEquip.map(eq => {
+        const draft = state.draftChecks[eq.equip_id] || { result: eq.last_check_date === d ? eq.last_check_status : '', remark: '' };
+        const isDone = eq.last_check_date === d;
+        return `
+          <div class="bg-white rounded-xl border ${isDone ? 'border-teal-200' : 'border-slate-200'} p-3.5 flex gap-3">
+            <img src="${eq.image_url}" onclick="zoomPhoto('${eq.image_url}','${eq.name}')" alt="${eq.name}" class="w-20 h-20 rounded-lg object-cover shrink-0 bg-slate-100 cursor-pointer border border-slate-200" />
+            <div class="flex-1 min-w-0 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-xs sm:text-sm font-bold text-slate-900 truncate">${eq.name}</p>
+                  <p class="text-[11px] font-num text-slate-500">${eq.asset_no}</p>
+                </div>
+                ${statusBadge(eq.status)}
+              </div>
+              ${eq.status === 'borrowed' ? activeLoanBanner(eq.equip_id) : ''}
+              <div class="flex flex-wrap gap-1.5 items-center">
+                <button type="button" onclick="setDraftCheck('${eq.equip_id}','ok')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${draft.result==='ok'?'bg-emerald-600 border-emerald-600 text-white':'bg-white border-slate-200 text-slate-600'}">✓ ปกติ</button>
+                <button type="button" onclick="setDraftCheck('${eq.equip_id}','issue')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${draft.result==='issue'?'bg-rose-600 border-rose-600 text-white':'bg-white border-slate-200 text-slate-600'}">! ผิดปกติ</button>
+                ${draft.result==='issue' ? `<button type="button" onclick="openRepairWithEquip('${eq.equip_id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">ส่งแจ้งซ่อม</button>` : ''}
+                ${isDone ? `<span class="ml-auto text-[10px] text-teal-700 font-medium">${eq.last_check_by}</span>` : ''}
+              </div>
+              <input type="text" value="${draft.remark}" oninput="setDraftRemark('${eq.equip_id}',this.value)" placeholder="หมายเหตุ เช่น แบต 100%, เสียงปกติ..." class="w-full px-2.5 py-1 text-xs border border-slate-200 rounded-lg" />
+            </div>
+          </div>
+        `;
+      }).join('') : '<div class="md:col-span-2 bg-white rounded-xl border border-slate-200 p-6 text-center text-sm text-emerald-700 font-semibold">✓ ไม่มีเครื่องที่ค้างตรวจในหมวดนี้</div>';
+
+      const histEqSel = document.getElementById('hist-equip');
+      if (histEqSel) {
+        const prev = histEqSel.value || 'all';
+        histEqSel.innerHTML = '<option value="all">ทุกเครื่องมือ</option>' + state.equipment.map(e => `<option value="${e.equip_id}">${e.equip_id} · ${e.asset_no}</option>`).join('');
+        histEqSel.value = prev;
+      }
+      renderDailyHistory();
+    }
+
+
+    function setCheckFilter(f) {
+      state.checkFilter = f;
+      document.querySelectorAll('.chk-filter-btn').forEach(b => {
+        b.className = b.dataset.chkFilter === f
+          ? 'chk-filter-btn px-2.5 py-1 rounded-md font-semibold bg-white text-slate-900 shadow-sm'
+          : 'chk-filter-btn px-2.5 py-1 rounded-md font-medium text-slate-600';
+      });
+      renderDailyCheck();
+    }
+
+    function getFilteredChecks(dateVal, shiftVal, equipVal) {
+      return state.checks.filter(h => {
+        if (dateVal && String(h.check_date).slice(0, 10) !== dateVal) return false;
+        if (shiftVal && shiftVal !== 'all' && h.shift !== shiftVal) return false;
+        if (equipVal && equipVal !== 'all' && h.equip_id !== equipVal) return false;
+        return true;
+      });
+    }
+
+    function renderDailyHistory() {
+      const d = (document.getElementById('hist-date') || {}).value || '';
+      const s = (document.getElementById('hist-shift') || {}).value || 'all';
+      const eqId = (document.getElementById('hist-equip') || {}).value || 'all';
+      const rows = getFilteredChecks(d, s, eqId);
+      const body = document.getElementById('daily-check-history');
+      if (!body) return;
+      body.innerHTML = rows.length ? rows.map(h => {
+        const eq = getEquip(h.equip_id);
+        return `
+          <tr>
+            <td class="px-4 py-2.5 text-xs"><div class="font-semibold font-num">${thaiDate(h.check_date)}</div><div class="text-slate-500">${h.shift}</div></td>
+            <td class="px-4 py-2.5 text-xs"><div class="font-semibold">${eq.name}</div><div class="font-num text-slate-400">${eq.asset_no}</div></td>
+            <td class="px-4 py-2.5">${h.result==='ok'?'<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700">ปกติ</span>':'<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700">ผิดปกติ</span>'}</td>
+            <td class="px-4 py-2.5 text-xs font-medium">${h.inspector_name}</td>
+            <td class="px-4 py-2.5 text-xs text-slate-600">${h.remark || '-'}</td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="5" class="px-4 py-6 text-center text-xs text-slate-400">ไม่พบประวัติการตรวจเช็กตามเงื่อนไขที่เลือก</td></tr>';
+    }
+
+    function clearHistoryFilters() {
+      document.getElementById('hist-date').value = '';
+      document.getElementById('hist-shift').value = 'all';
+      document.getElementById('hist-equip').value = 'all';
+      renderDailyHistory();
+    }
+
+    function openDailyReportFiltered() {
+      const d = (document.getElementById('hist-date') || {}).value || '';
+      const s = (document.getElementById('hist-shift') || {}).value || 'all';
+      switchTab('reports');
+      setReportMode('daily');
+      document.getElementById('report-daily-date').value = d || TODAY;
+      if (s && document.getElementById('report-daily-shift')) document.getElementById('report-daily-shift').value = s;
+      renderReport();
+    }
+
+    function setDraftCheck(id, val) {
+      if (!state.draftChecks[id]) state.draftChecks[id] = { result: '', remark: '' };
+      state.draftChecks[id].result = val;
+      renderDailyCheck();
+    }
+    function setDraftRemark(id, val) {
+      if (!state.draftChecks[id]) state.draftChecks[id] = { result: '', remark: '' };
+      state.draftChecks[id].remark = val;
+    }
+    function markAllCheckOk() {
+      state.equipment.forEach(e => {
+        state.draftChecks[e.equip_id] = { result: 'ok', remark: (state.draftChecks[e.equip_id] || {}).remark || '' };
+      });
+      renderDailyCheck();
+      showToast('ติ๊กปกติครบทุกเครื่องแล้ว กดบันทึกได้เลย');
+    }
+
+    async function saveDailyCheckBatch() {
+      const check_date = document.getElementById('check-date').value || TODAY;
+      const shift = document.getElementById('check-shift').value;
+      const inspector_name = document.getElementById('check-inspector').value;
+      const items = Object.entries(state.draftChecks).filter(([,v]) => v.result).map(([equip_id, v]) => ({ equip_id, result: v.result, remark: v.remark }));
+      if (!items.length) return showToast('กรุณาติ๊กเลือกผลตรวจอย่างน้อย 1 เครื่อง', 'error');
+
+      if (getGasUrl()) {
+        try {
+          const res = await callGas({ action: 'saveDailyChecks', check_date, shift, inspector_name, items });
+          if (res && res.data) Object.assign(state, res.data);
+          state.draftChecks = {};
+          renderAll();
+          return showToast(`บันทึกผลเช็ก ${items.length} เครื่องลง Google Sheets แล้ว`);
+        } catch (err) {
+          showToast('บันทึกลง Sheet ไม่สำเร็จ: ' + err.message, 'error');
+        }
+      }
+
+      items.forEach(it => {
+        const eq = state.equipment.find(e => e.equip_id === it.equip_id);
+        if (eq) {
+          eq.last_check_date = check_date;
+          eq.last_check_by = inspector_name;
+          eq.last_check_status = it.result;
+          if (it.result === 'issue' && eq.status === 'available') eq.status = 'maintenance';
+        }
+        state.checks.unshift({ check_date, shift, equip_id: it.equip_id, inspector_name, result: it.result, remark: it.remark || (it.result === 'ok' ? 'ปกติพร้อมใช้' : 'พบความผิดปกติ') });
+      });
+      state.draftChecks = {};
+      renderAll();
+      showToast(`บันทึกผลตรวจเช็ก ${items.length} เครื่อง โดย ${inspector_name} เรียบร้อย`);
+    }
+
+    // ============== LOANS ==============
+    function setLoanFilter(f) {
+      state.loanFilter = f;
+      document.querySelectorAll('.loan-filter-btn').forEach(b => {
+        b.className = b.dataset.loanFilter === f
+          ? 'loan-filter-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm'
+          : 'loan-filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600';
+      });
+      renderLoans();
+    }
+
+    function renderLoans() {
+      const q = (document.getElementById('loan-search').value || '').toLowerCase();
+      const rows = state.loans.filter(l => {
+        const od = isOverdue(l);
+        if (state.loanFilter === 'borrowed' && l.status !== 'borrowed') return false;
+        if (state.loanFilter === 'overdue' && !od) return false;
+        if (state.loanFilter === 'returned' && l.status !== 'returned') return false;
+        const eq = getEquip(l.equip_id);
+        return `${l.loan_id} ${eq.name} ${eq.asset_no} ${l.borrower_name} ${l.lender_name} ${l.receiver_name}`.toLowerCase().includes(q);
+      });
+
+      document.getElementById('loans-table-body').innerHTML = rows.length ? rows.map(l => {
+        const eq = getEquip(l.equip_id);
+        const od = isOverdue(l);
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="px-4 py-3 text-xs"><div class="font-semibold text-slate-900">${eq.name}</div><div class="font-num text-slate-400">${l.loan_id} · ${eq.asset_no}</div></td>
+            <td class="px-4 py-3 text-xs"><div class="font-semibold">${l.borrower_name}</div><div class="text-slate-500">${l.borrower_unit} · ${l.borrower_phone}</div></td>
+            <td class="px-4 py-3 text-xs"><div>${l.lender_name}</div><div class="font-num text-slate-500">${thaiDate(l.borrow_date)}</div></td>
+            <td class="px-4 py-3 text-xs font-num ${od?'text-rose-700 font-bold':''}">${thaiDate(l.due_date)}</td>
+            <td class="px-4 py-3 text-xs">${l.status==='returned'?`<div class="text-emerald-800 font-medium">${l.receiver_name}</div><div class="font-num text-slate-500">${thaiDate(l.return_date)}</div>`:'<span class="text-slate-400">- ยังไม่คืน -</span>'}</td>
+            <td class="px-4 py-3">${statusBadge(l.status, od)}</td>
+            <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+              <button onclick="openEditLoanModal('${l.loan_id}')" class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-medium">แก้ไข</button>
+              <button onclick="openReportItem('slip','${l.loan_id}')" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-medium bg-white">พิมพ์</button>
+              ${l.status==='borrowed'?`<button onclick="openReturnModal('${l.loan_id}')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold">รับคืน</button>`:''}
+            </td>
+          </tr>
+        `;
+      }).join('') : '<tr><td colspan="7" class="px-4 py-8 text-center text-sm text-slate-400">ไม่พบรายการยืม-คืน</td></tr>';
+    }
+
+    function openBorrowModal(preselectId) {
+      const avail = state.equipment.filter(e => e.status === 'available');
+      if (!avail.length) return showToast('ไม่มีเครื่องมือสถานะ "พร้อมใช้" ในขณะนี้', 'error');
+      document.getElementById('b-equip').innerHTML = avail.map(e => `<option value="${e.equip_id}">${e.equip_id} · ${e.asset_no} — ${e.name}</option>`).join('');
+      if (preselectId) document.getElementById('b-equip').value = preselectId;
+      document.getElementById('b-lender').value = state.activeStaff;
+      document.getElementById('b-date').value = TODAY;
+      document.getElementById('b-due').value = '2026-12-30';
+      showModal('modal-borrow');
+    }
+
+    async function submitBorrow(ev) {
+      ev.preventDefault();
+      const payload = {
+        action: 'createLoan',
+        equip_id: document.getElementById('b-equip').value,
+        borrower_name: document.getElementById('b-borrower').value.trim(),
+        borrower_phone: document.getElementById('b-phone').value.trim(),
+        borrower_unit: document.getElementById('b-unit').value.trim(),
+        lender_name: document.getElementById('b-lender').value,
+        borrow_date: document.getElementById('b-date').value,
+        due_date: document.getElementById('b-due').value,
+        note: document.getElementById('b-note').value.trim()
+      };
+      if (getGasUrl()) {
+        try {
+          const res = await callGas(payload);
+          if (res && res.data) Object.assign(state, res.data);
+          closeModal('modal-borrow');
+          document.getElementById('form-borrow').reset();
+          renderAll();
+          if (res.loan_id) openReportItem('slip', res.loan_id);
+          return showToast('บันทึกการยืมแล้ว · เปิดหน้าพิมพ์ใบยืมให้เรียบร้อย');
+        } catch (err) { return showToast(err.message, 'error'); }
+      }
+      const eq = state.equipment.find(e => e.equip_id === payload.equip_id);
+      if (!eq || eq.status !== 'available') return showToast('เครื่องมือนี้ไม่พร้อมให้ยืม', 'error');
+      const newLoanId = 'LN-' + Date.now().toString().slice(-6);
+      state.loans.unshift({ ...payload, loan_id: newLoanId, return_date: '', receiver_name: '', return_condition: '', status: 'borrowed' });
+      eq.status = 'borrowed';
+      closeModal('modal-borrow');
+      document.getElementById('form-borrow').reset();
+      renderAll();
+      openReportItem('slip', newLoanId);
+      showToast(`บันทึกการยืม ${eq.equip_id} แล้ว · เปิดหน้าพิมพ์ใบยืมให้เรียบร้อย`);
+    }
+
+    function openReturnModal(loanId) {
+      const l = state.loans.find(x => x.loan_id === loanId);
+      if (!l) return;
+      const eq = getEquip(l.equip_id);
+      document.getElementById('r-loan-id').value = loanId;
+      document.getElementById('r-receiver').value = state.activeStaff;
+      document.getElementById('r-date').value = TODAY;
+      document.getElementById('r-condition').value = 'ok';
+      document.getElementById('r-note').value = '';
+      document.getElementById('r-summary').innerHTML = `<div class="font-bold text-slate-900">${eq.name} (${eq.asset_no})</div><div class="text-slate-600">ผู้ยืม: ${l.borrower_name} · ผู้ให้ยืม: ${l.lender_name}</div>`;
+      showModal('modal-return');
+    }
+
+    async function submitReturn(ev) {
+      ev.preventDefault();
+      const payload = {
+        action: 'returnLoan',
+        loan_id: document.getElementById('r-loan-id').value,
+        receiver_name: document.getElementById('r-receiver').value,
+        return_date: document.getElementById('r-date').value,
+        return_condition: document.getElementById('r-condition').value,
+        note: document.getElementById('r-note').value.trim()
+      };
+      if (getGasUrl()) {
+        try {
+          const res = await callGas(payload);
+          if (res && res.data) Object.assign(state, res.data);
+          closeModal('modal-return');
+          renderAll();
+          return showToast(res.auto_repair_id ? `รับคืนและเปิดใบแจ้งซ่อม ${res.auto_repair_id} อัตโนมัติแล้ว` : 'รับคืนเข้าระบบเรียบร้อย');
+        } catch (err) { return showToast(err.message, 'error'); }
+      }
+      const l = state.loans.find(x => x.loan_id === payload.loan_id);
+      const eq = state.equipment.find(e => e.equip_id === l.equip_id);
+      Object.assign(l, { status: 'returned', receiver_name: payload.receiver_name, return_date: payload.return_date, return_condition: payload.return_condition });
+      if (payload.note) l.note = payload.note;
+      eq.status = payload.return_condition === 'ok' ? 'available' : 'maintenance';
+      if (payload.return_condition !== 'ok') {
+        state.repairs.unshift({
+          repair_id: 'RP-' + Date.now().toString().slice(-6),
+          equip_id: eq.equip_id,
+          report_date: payload.return_date,
+          reporter_name: payload.receiver_name,
+          urgency: 'urgent',
+          symptom: `รับคืนสภาพ${payload.return_condition==='damaged'?'ชำรุด':'อุปกรณ์ไม่ครบ'}${payload.note?': '+payload.note:''}`,
+          status: 'open', technician: '', cost: '', done_date: '', receiver_name: '', resolution_note: '', photo_url: ''
+        });
+      }
+      closeModal('modal-return');
+      renderAll();
+      showToast(payload.return_condition==='ok' ? 'รับคืนเรียบร้อย ของกลับเป็น "พร้อมใช้" แล้ว' : 'รับคืนและเปิดใบแจ้งซ่อมให้อัตโนมัติแล้ว');
+    }
+
+    // ============== REPAIRS ==============
+    function setRepairFilter(f) {
+      state.repairFilter = f;
+      document.querySelectorAll('.repair-filter-btn').forEach(b => {
+        b.className = b.dataset.repairFilter === f
+          ? 'repair-filter-btn px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm'
+          : 'repair-filter-btn px-3 py-1.5 rounded-md text-xs font-medium text-slate-600';
+      });
+      renderRepairs();
+    }
+
+    function renderRepairs() {
+      const list = state.repairs.filter(r => state.repairFilter === 'all' || r.status === state.repairFilter);
+      document.getElementById('repairs-list').innerHTML = list.length ? list.map(r => {
+        const eq = getEquip(r.equip_id);
+        return `
+          <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between gap-3">
+            <div class="flex gap-3">
+              <img src="${r.photo_url || eq.image_url}" onclick="zoomPhoto('${r.photo_url || eq.image_url}','${r.repair_id} · ${eq.name}')" class="w-20 h-20 rounded-lg object-cover bg-slate-100 shrink-0 cursor-pointer border border-slate-200" alt="" />
+              <div class="min-w-0 flex-1 space-y-1">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <span class="font-num text-[11px] font-bold text-slate-500">${r.repair_id}</span>
+                  <div class="flex items-center gap-1">${urgencyBadge(r.urgency)} ${statusBadge(r.status)}</div>
+                </div>
+                <p class="text-sm font-bold text-slate-900 truncate">${eq.name}</p>
+                <p class="text-xs text-rose-700 font-medium">${r.symptom}</p>
+                <p class="text-[11px] text-slate-500">แจ้งโดย ${r.reporter_name} · ${thaiDate(r.report_date)}</p>
+                ${r.technician || r.cost ? `<p class="text-[11px] text-slate-600">ช่าง: ${r.technician || '-'} · ค่าซ่อม: ${r.cost ? Number(r.cost).toLocaleString() + ' บาท' : '-'}</p>` : ''}
+                ${r.status==='done' ? `<p class="text-[11px] text-emerald-700 font-medium">ซ่อมเสร็จ ${thaiDate(r.done_date)} · ผู้ตรวจรับ: ${r.receiver_name || '-'}</p>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button onclick="openEditRepairModal('${r.repair_id}')" class="px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-medium">แก้ไข</button>
+              <button onclick="openReportItem('repair','${r.repair_id}')" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700">พิมพ์ใบแจ้งซ่อม</button>
+              ${r.status!=='done' ? `<button onclick="openUpdateRepairModal('${r.repair_id}')" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">อัปเดต / ปิดงานซ่อม</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('') : '<div class="md:col-span-2 bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-400">ไม่มีรายการแจ้งซ่อมในหมวดนี้</div>';
+    }
+
+    function openRepairModal(equipId) {
+      document.getElementById('rp-equip').innerHTML = state.equipment.map(e => `<option value="${e.equip_id}">${e.equip_id} · ${e.asset_no} — ${e.name}</option>`).join('');
+      if (equipId) document.getElementById('rp-equip').value = equipId;
+      document.getElementById('rp-reporter').value = state.activeStaff;
+      document.getElementById('rp-date').value = TODAY;
+      document.getElementById('rp-symptom').value = '';
+      document.getElementById('rp-photo').value = '';
+      showModal('modal-repair');
+    }
+    function openRepairWithEquip(id) { openRepairModal(id); }
+
+    async function submitRepair(ev) {
+      ev.preventDefault();
+      const file = document.getElementById('rp-photo').files[0];
+      const photo_base64 = file ? await compressImage(file) : '';
+      const payload = {
+        action: 'createRepair',
+        equip_id: document.getElementById('rp-equip').value,
+        report_date: document.getElementById('rp-date').value,
+        reporter_name: document.getElementById('rp-reporter').value,
+        urgency: document.getElementById('rp-urgency').value,
+        symptom: document.getElementById('rp-symptom').value.trim(),
+        photo_base64
+      };
+      if (getGasUrl()) {
+        try {
+          const res = await callGas(payload);
+          if (res && res.data) Object.assign(state, res.data);
+          closeModal('modal-repair');
+          renderAll();
+          switchTab('repairs');
+          return showToast(`เปิดใบแจ้งซ่อม ${res.repair_id} เรียบร้อย`);
+        } catch (err) { return showToast(err.message, 'error'); }
+      }
+      const eq = state.equipment.find(e => e.equip_id === payload.equip_id);
+      if (eq) eq.status = 'maintenance';
+      state.repairs.unshift({
+        repair_id: 'RP-' + Date.now().toString().slice(-6),
+        equip_id: payload.equip_id,
+        report_date: payload.report_date,
+        reporter_name: payload.reporter_name,
+        urgency: payload.urgency,
+        symptom: payload.symptom,
+        status: 'open', technician: '', cost: '', done_date: '', receiver_name: '', resolution_note: '',
+        photo_url: photo_base64 || ''
+      });
+      closeModal('modal-repair');
+      renderAll();
+      switchTab('repairs');
+      showToast('เปิดใบแจ้งซ่อมเรียบร้อย สถานะเครื่องเปลี่ยนเป็น "รอซ่อม"');
+    }
+
+    function openUpdateRepairModal(id) {
+      const r = state.repairs.find(x => x.repair_id === id);
+      if (!r) return;
+      const eq = getEquip(r.equip_id);
+      document.getElementById('ur-id').value = id;
+      document.getElementById('ur-summary').innerHTML = `<strong>${r.repair_id} · ${eq.name}</strong><br><span class="text-rose-700">${r.symptom}</span>`;
+      document.getElementById('ur-status').value = r.status === 'open' ? 'in_progress' : 'done';
+      document.getElementById('ur-tech').value = r.technician || '';
+      document.getElementById('ur-cost').value = r.cost || '';
+      document.getElementById('ur-date').value = TODAY;
+      document.getElementById('ur-receiver').value = state.activeStaff;
+      document.getElementById('ur-note').value = r.resolution_note || '';
+      showModal('modal-update-repair');
+    }
+
+    async function submitUpdateRepair(ev) {
+      ev.preventDefault();
+      const payload = {
+        action: 'updateRepair',
+        repair_id: document.getElementById('ur-id').value,
+        status: document.getElementById('ur-status').value,
+        technician: document.getElementById('ur-tech').value.trim(),
+        cost: document.getElementById('ur-cost').value,
+        done_date: document.getElementById('ur-date').value,
+        receiver_name: document.getElementById('ur-receiver').value,
+        resolution_note: document.getElementById('ur-note').value.trim()
+      };
+      if (getGasUrl()) {
+        try {
+          const res = await callGas(payload);
+          if (res && res.data) Object.assign(state, res.data);
+          closeModal('modal-update-repair');
+          renderAll();
+          return showToast('อัปเดตงานซ่อมลง Google Sheets เรียบร้อย');
+        } catch (err) { return showToast(err.message, 'error'); }
+      }
+      const r = state.repairs.find(x => x.repair_id === payload.repair_id);
+      Object.assign(r, payload);
+      if (payload.status === 'done') {
+        const eq = state.equipment.find(e => e.equip_id === r.equip_id);
+        if (eq) eq.status = 'available';
+      }
+      closeModal('modal-update-repair');
+      renderAll();
+      showToast(payload.status === 'done' ? 'ซ่อมเสร็จแล้ว เครื่องกลับเป็น "พร้อมใช้" อัตโนมัติ' : 'อัปเดตสถานะกำลังซ่อมเรียบร้อย');
+    }
+
+    // ============== INVENTORY ==============
+    function renderInventory() {
+      const q = (document.getElementById('inv-search').value || '').toLowerCase();
+      const st = document.getElementById('inv-status-filter').value;
+      const list = state.equipment.filter(e => {
+        if (st !== 'all' && e.status !== st) return false;
+        return `${e.equip_id} ${e.asset_no} ${e.name} ${e.location} ${e.note}`.toLowerCase().includes(q);
+      });
+
+      document.getElementById('inventory-grid').innerHTML = list.map(e => `
+        <div class="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col hover:border-teal-400 transition-colors">
+          <div class="aspect-[4/3] bg-slate-100 relative cursor-pointer overflow-hidden" onclick="zoomPhoto('${e.image_url}','${e.name} (${e.asset_no})')">
+            ${e.image_url ? `<img src="${e.image_url}" alt="${e.name}" class="w-full h-full object-cover" />` : '<div class="w-full h-full flex items-center justify-center text-slate-400 text-xs">ไม่มีรูป</div>'}
+            <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-slate-900/75 text-white font-num text-[11px] font-semibold">${e.equip_id}</span>
+            <div class="absolute top-2 right-2">${statusBadge(e.status)}</div>
+          </div>
+          <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+            <div class="space-y-1">
+              <h4 class="text-sm font-bold text-slate-900 leading-snug">${e.name}</h4>
+              <p class="text-xs font-num font-semibold text-teal-800">${e.asset_no}</p>
+              <p class="text-[11px] text-slate-500">${e.location} ${e.note ? '· ' + e.note : ''}</p>
+              ${e.cal_due_date ? `<p class="text-[11px] text-amber-700 font-num">ป้ายสอบเทียบ: ${thaiDate(e.cal_due_date)}</p>` : ''}
+              ${e.status === 'borrowed' ? activeLoanBanner(e.equip_id) : ''}
+            </div>
+            <div class="flex gap-2 pt-1">
+              ${e.status==='available' ? `<button onclick="openBorrowModal('${e.equip_id}')" class="flex-1 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">ยืม</button>` : `<button onclick="switchTab('${e.status==='borrowed'?'borrow-return':'repairs'}')" class="flex-1 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-xs font-semibold">${e.status==='borrowed'?'ไปหน้ายืม-คืน':'ดูงานซ่อม'}</button>`}
+              <button onclick="openEditEquipmentModal('${e.equip_id}')" class="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-semibold">แก้ไข</button>
+              <button onclick="openRepairWithEquip('${e.equip_id}')" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold">ซ่อม</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openAddEquipmentModal() { showModal('modal-add-equip'); }
+
+    async function submitAddEquipment(ev) {
+      ev.preventDefault();
+      const file = document.getElementById('e-photo').files[0];
+      const image_base64 = file ? await compressImage(file) : '';
+      const payload = {
+        action: 'addEquipment',
+        actor: state.activeStaff,
+        name: document.getElementById('e-name').value.trim(),
+        asset_no: document.getElementById('e-asset').value.trim(),
+        category: document.getElementById('e-cat').value.trim(),
+        location: document.getElementById('e-loc').value.trim(),
+        cal_due_date: document.getElementById('e-cal').value,
+        accessories: document.getElementById('e-acc').value.trim(),
+        image_base64
+      };
+      if (getGasUrl()) {
+        try {
+          const res = await callGas(payload);
+          if (res && res.data) Object.assign(state, res.data);
+          closeModal('modal-add-equip');
+          ev.target.reset();
+          renderAll();
+          return showToast(`เพิ่มเครื่อง ${res.equip_id} + อัปโหลดรูปลง Drive เรียบร้อย`);
+        } catch (err) { return showToast(err.message, 'error'); }
+      }
+      const nextId = 'EQ-' + String(state.equipment.length + 1).padStart(3, '0');
+      state.equipment.push({
+        equip_id: nextId, asset_no: payload.asset_no, name: payload.name, category: payload.category,
+        location: payload.location, status: 'available', last_check_date: TODAY, last_check_by: state.activeStaff,
+        last_check_status: 'ok', cal_due_date: payload.cal_due_date, accessories: payload.accessories,
+        image_url: image_base64 || 'images/EQ-001.jpg', note: ''
+      });
+      closeModal('modal-add-equip');
+      ev.target.reset();
+      renderAll();
+      showToast(`เพิ่มเครื่องมือ ${nextId} เข้าทะเบียนแล้ว`);
+    }
+
+    // ============== REPORTS ==============
+    function populateReportSelect() {
+      const sel = document.getElementById('report-item-select');
+      const editBtn = document.getElementById('btn-edit-from-report');
+      const rDate = document.getElementById('report-daily-date');
+      const rMonth = document.getElementById('report-daily-month');
+      const rShift = document.getElementById('report-daily-shift');
+      const isLand = state.reportMode === 'daily' || state.reportMode === 'daily_monthly';
+      const dynPage = document.getElementById('dynamic-page-orientation');
+      if (dynPage) {
+        dynPage.textContent = isLand
+          ? '@page { size: A4 landscape; margin: 8mm 10mm; }'
+          : '@page { size: A4 portrait; margin: 10mm 12mm; }';
+      }
+      const prevEl = document.getElementById('report-preview');
+      if (prevEl) prevEl.classList.toggle('landscape', isLand);
+      if (rDate) rDate.classList.toggle('hidden', state.reportMode !== 'daily');
+      if (rMonth) rMonth.classList.toggle('hidden', state.reportMode !== 'daily_monthly');
+      if (rShift) rShift.classList.toggle('hidden', true);
+      if (state.reportMode === 'slip') {
+        sel.style.display = 'inline-block';
+        if (editBtn) editBtn.style.display = state.loans.length ? 'inline-flex' : 'none';
+        sel.innerHTML = state.loans.map(l => `<option value="${l.loan_id}">${l.loan_id} · ${l.borrower_name}</option>`).join('');
+      } else if (state.reportMode === 'repair') {
+        sel.style.display = 'inline-block';
+        if (editBtn) editBtn.style.display = state.repairs.length ? 'inline-flex' : 'none';
+        sel.innerHTML = state.repairs.map(r => `<option value="${r.repair_id}">${r.repair_id} · ${getEquip(r.equip_id).asset_no}</option>`).join('');
+      } else {
+        sel.style.display = 'none';
+        if (editBtn) editBtn.style.display = 'none';
+      }
+    }
+
+    function openReportType(mode) { switchTab('reports'); setReportMode(mode); }
+    function openReportItem(mode, id) {
+      state.reportMode = mode;
+      switchTab('reports');
+      setReportMode(mode);
+      document.getElementById('report-item-select').value = id;
+      renderReport();
+    }
+
+    function setReportMode(mode) {
+      state.reportMode = mode;
+      document.querySelectorAll('.report-mode-btn').forEach(b => {
+        b.className = b.dataset.report === mode
+          ? 'report-mode-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-700 text-white'
+          : 'report-mode-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-700';
+      });
+      populateReportSelect();
+      renderReport();
+    }
+
+    function renderReport() {
+      const el = document.getElementById('report-preview');
+      const id = document.getElementById('report-item-select').value;
+      if (state.reportMode === 'slip') {
+        const l = state.loans.find(x => x.loan_id === id) || state.loans[0];
+        if (!l) { el.innerHTML = '<p class="text-center text-slate-400">ยังไม่มีรายการยืม-คืน</p>'; return; }
+        const eq = getEquip(l.equip_id);
+        el.innerHTML = `
+          <div class="border-b-2 border-slate-900 pb-4 mb-5 flex justify-between items-start gap-4">
+            <div><h2 class="text-xl font-bold">ใบยืม-คืนเครื่องมือแพทย์</h2><p class="text-sm text-slate-600">ศูนย์เครื่องมือแพทย์ · รพ.สิงหนคร</p></div>
+            <div class="text-right text-xs font-num"><p><strong>เลขที่:</strong> ${l.loan_id}</p><p><strong>วันที่พิมพ์:</strong> ${thaiDate(TODAY)}</p></div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 text-sm mb-5">
+            <div class="p-3 border border-slate-300 rounded"><strong>ผู้ยืม:</strong> ${l.borrower_name}<br><strong>หน่วยงาน:</strong> ${l.borrower_unit}<br><strong>โทร:</strong> ${l.borrower_phone}</div>
+            <div class="p-3 border border-slate-300 rounded"><strong>วันที่ยืม:</strong> ${thaiDate(l.borrow_date)}<br><strong>กำหนดคืน:</strong> ${thaiDate(l.due_date)}<br><strong>วันที่รับคืน:</strong> ${l.return_date ? thaiDate(l.return_date) : '.................'}</div>
+          </div>
+          <table class="w-full text-sm border-collapse border border-slate-400 mb-8">
+            <thead class="bg-slate-100"><tr><th class="border border-slate-400 px-3 py-2 text-left">เลขครุภัณฑ์</th><th class="border border-slate-400 px-3 py-2 text-left">รายการ</th><th class="border border-slate-400 px-3 py-2 text-left">หมายเหตุ</th></tr></thead>
+            <tbody><tr><td class="border border-slate-400 px-3 py-3 font-num">${eq.asset_no}</td><td class="border border-slate-400 px-3 py-3">${eq.name}</td><td class="border border-slate-400 px-3 py-3">${l.note || '-'}</td></tr></tbody>
+          </table>
+          <div class="p-3 border border-slate-300 bg-slate-50 rounded text-xs mb-6 space-y-2">
+            <p><strong>สภาพอุปกรณ์ตอนรับคืน:</strong> &nbsp;
+              ${l.return_condition==='ok'?'☑':'☐'} ปกติครบถ้วน &nbsp;&nbsp;
+              ${l.return_condition==='damaged'?'☑':'☐'} ชำรุด/ต้องส่งซ่อม &nbsp;&nbsp;
+              ${l.return_condition==='missing'?'☑':'☐'} อุปกรณ์เสริมไม่ครบ
+            </p>
+            <p class="text-[11px] text-slate-600">หมายเหตุ: ผู้ยืมรับทราบว่าจะดูแลรักษาเครื่องมือแพทย์ให้อยู่ในสภาพพร้อมใช้งาน และส่งคืนตามกำหนดเวลาข้างต้น หากพบความชำรุดกรุณาแจ้งศูนย์เครื่องมือแพทย์ทันที</p>
+          </div>
+          <div class="sig-block grid grid-cols-3 gap-4 text-center text-xs pt-8 mt-auto">
+            <div><p>ลงชื่อ ......................................</p><p class="font-bold mt-1.5">(${l.borrower_name})</p><p class="text-slate-600">ผู้ยืม · วันที่ ${thaiDate(l.borrow_date)}</p></div>
+            <div><p>ลงชื่อ ......................................</p><p class="font-bold mt-1.5">(${l.lender_name})</p><p class="text-slate-600">ผู้ให้ยืม / ผู้อนุมัติ</p></div>
+            <div><p>ลงชื่อ ......................................</p><p class="font-bold mt-1.5">(${l.receiver_name || '............................'})</p><p class="text-slate-600">ผู้รับคืน · วันที่ ${l.return_date ? thaiDate(l.return_date) : '..../..../....'}</p></div>
+          </div>
+        `;
+      } else if (state.reportMode === 'repair') {
+        const r = state.repairs.find(x => x.repair_id === id) || state.repairs[0];
+        if (!r) { el.innerHTML = '<p class="text-center text-slate-400">ยังไม่มีรายการแจ้งซ่อม</p>'; return; }
+        const eq = getEquip(r.equip_id);
+        el.innerHTML = `
+          <div class="border-b-2 border-slate-900 pb-4 mb-5 flex justify-between items-start gap-4">
+            <div><h2 class="text-xl font-bold">ใบแจ้งซ่อมเครื่องมือแพทย์</h2><p class="text-sm text-slate-600">ศูนย์เครื่องมือแพทย์ · รพ.สิงหนคร</p></div>
+            <div class="text-right text-xs font-num"><p><strong>เลขที่ใบแจ้งซ่อม:</strong> ${r.repair_id}</p><p><strong>วันที่แจ้ง:</strong> ${thaiDate(r.report_date)}</p></div>
+          </div>
+          <div class="grid grid-cols-2 gap-4 text-sm mb-5">
+            <div class="p-3 border border-slate-300 rounded space-y-1">
+              <p><strong>เครื่องมือ:</strong> ${eq.name}</p>
+              <p><strong>เลขครุภัณฑ์:</strong> <span class="font-num">${eq.asset_no}</span></p>
+              <p><strong>สถานที่:</strong> ${eq.location}</p>
+            </div>
+            <div class="p-3 border border-slate-300 rounded space-y-1">
+              <p><strong>ผู้แจ้งซ่อม:</strong> ${r.reporter_name}</p>
+              <p><strong>ความเร่งด่วน:</strong> ${r.urgency==='critical'?'ฉุกเฉิน':r.urgency==='urgent'?'ด่วน':'ปกติ'}</p>
+              <p><strong>สถานะ:</strong> ${r.status==='done'?'ซ่อมเสร็จแล้ว':r.status==='in_progress'?'กำลังซ่อม':'แจ้งซ่อมใหม่'}</p>
+            </div>
+          </div>
+          <div class="p-4 border border-slate-400 rounded mb-5 text-sm">
+            <p class="font-bold mb-1">อาการเสีย / รายละเอียดที่แจ้ง:</p>
+            <p>${r.symptom}</p>
+          </div>
+          <div class="p-4 border border-slate-300 bg-slate-50 rounded mb-8 text-sm space-y-1">
+            <p><strong>บันทึกการซ่อม:</strong> ${r.resolution_note || '...................................................'}</p>
+            <p><strong>ช่าง/บริษัทซ่อม:</strong> ${r.technician || '........................'} &nbsp;&nbsp; <strong>ค่าใช้จ่าย:</strong> ${r.cost ? Number(r.cost).toLocaleString() + ' บาท' : '................ บาท'}</p>
+          </div>
+          <div class="grid grid-cols-3 gap-4 text-center text-xs pt-6">
+            <div><p>...............................</p><p class="font-bold mt-1">(${r.reporter_name})</p><p>ผู้แจ้งซ่อม</p></div>
+            <div><p>...............................</p><p class="font-bold mt-1">(${r.technician || '......................'})</p><p>ช่างผู้ซ่อม</p></div>
+            <div><p>...............................</p><p class="font-bold mt-1">(${r.receiver_name || '......................'})</p><p>ผู้ตรวจรับหลังซ่อม</p></div>
+          </div>
+        `;
+      } else if (state.reportMode === 'daily') {
+        const fdEl = document.getElementById('report-daily-date');
+        const fd = (fdEl && fdEl.value) ? fdEl.value : TODAY;
+        if (fdEl && !fdEl.value) fdEl.value = fd;
+        const shifts = [
+          { key: 'เวรเช้า (08:30)', label: 'เวรเช้า (08:30)' },
+          { key: 'เวรบ่าย (16:00)', label: 'เวรบ่าย (16:00)' },
+          { key: 'เวรดึก (00:00)', label: 'เวรดึก (00:00)' }
+        ];
+        const findChk = (eqId, shiftKey) => state.checks.find(c => String(c.check_date).slice(0,10) === fd && c.equip_id === eqId && c.shift === shiftKey);
+        const dayChecks = state.checks.filter(c => String(c.check_date).slice(0,10) === fd);
+        const okCnt = dayChecks.filter(c => c.result === 'ok').length;
+        const issueCnt = dayChecks.filter(c => c.result === 'issue').length;
+        const totalSlots = state.equipment.length * 3;
+        const missCnt = Math.max(0, totalSlots - dayChecks.length);
+        const cellHtml = (eq, shiftKey) => {
+          const c = findChk(eq.equip_id, shiftKey);
+          if (!c) {
+            const stHint = eq.status === 'borrowed' ? 'ถูกยืม' : (eq.status === 'maintenance' ? 'รอซ่อม' : '');
+            return `<td class="border border-slate-400 px-1 py-1.5 text-center text-slate-400">–</td>
+                    <td class="border border-slate-400 px-1.5 py-1.5 text-center text-[10px] text-slate-400">${stHint || '-'}</td>
+                    <td class="border border-slate-400 px-1.5 py-1.5 text-[10px] text-slate-400"></td>`;
+          }
+          const isOk = c.result === 'ok';
+          const shortName = c.inspector_name.replace(/^(พว\.|นวก\.|จพ\.)/, '').split(' ')[0];
+          return `<td class="border border-slate-400 px-1 py-1.5 text-center font-bold ${isOk ? 'text-emerald-700' : 'text-rose-700 bg-rose-50'}">${isOk ? '✓' : '✗'}</td>
+                  <td class="border border-slate-400 px-1.5 py-1.5 text-[10px] text-center whitespace-nowrap">${shortName}</td>
+                  <td class="border border-slate-400 px-1.5 py-1.5 text-[10px] leading-tight ${isOk ? 'text-slate-700' : 'text-rose-700 font-semibold'}">${c.remark || ''}</td>`;
+        };
+        const shiftSigner = (shiftKey) => {
+          const first = dayChecks.find(c => c.shift === shiftKey);
+          return first ? first.inspector_name : '..........................';
+        };
+        el.innerHTML = `
+          <div class="border-b-2 border-slate-900 pb-2.5 mb-3 flex justify-between items-end gap-4">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">แบบตรวจเช็กเครื่องมือแพทย์ประจำวัน (แยก 3 เวร)</h2>
+              <p class="text-xs text-slate-600">ศูนย์เครื่องมือแพทย์ · รพ.สิงหนคร · ประจำวันที่ <strong>${thaiDate(fd)}</strong></p>
+            </div>
+            <div class="text-right text-[11px] font-num space-y-0.5">
+              <p>ทั้งหมด <strong>${state.equipment.length}</strong> เครื่อง &nbsp;|&nbsp; <span class="text-emerald-700 font-bold">✓ ปกติ: ${okCnt}</span> &nbsp;|&nbsp; <span class="text-rose-700 font-bold">✗ ผิดปกติ: ${issueCnt}</span> &nbsp;|&nbsp; <span class="text-slate-500">– ยังไม่เช็ก: ${missCnt}</span></p>
+              <p class="text-slate-400">พิมพ์เมื่อ ${thaiDate(TODAY)} · สัญลักษณ์: ✓ ปกติ, ✗ ผิดปกติ/ซ่อม, – ยังไม่เช็ก</p>
+            </div>
+          </div>
+          <table class="w-full text-[11px] border-collapse border border-slate-400 mb-4 table-fixed">
+            <thead class="bg-slate-100">
+              <tr>
+                <th rowspan="2" class="border border-slate-400 px-1 py-1.5 text-center w-8">ที่</th>
+                <th rowspan="2" class="border border-slate-400 px-1.5 py-1.5 text-left w-28">เลขครุภัณฑ์</th>
+                <th rowspan="2" class="border border-slate-400 px-1.5 py-1.5 text-left w-44">ชื่อเครื่องมือ / รุ่น</th>
+                ${shifts.map(s => `<th colspan="3" class="border border-slate-400 px-1 py-1 text-center font-bold">${s.label}</th>`).join('')}
+              </tr>
+              <tr class="bg-slate-50 text-[10px]">
+                ${shifts.map(() => `<th class="border border-slate-400 px-1 py-1 text-center w-9">ผล</th><th class="border border-slate-400 px-1 py-1 text-center w-16">ผู้เช็ก</th><th class="border border-slate-400 px-1 py-1 text-left">หมายเหตุ</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${state.equipment.map((eq, idx) => `
+                <tr>
+                  <td class="border border-slate-400 px-1 py-1.5 text-center font-num">${idx + 1}</td>
+                  <td class="border border-slate-400 px-1.5 py-1.5 font-num text-[10px]">${eq.asset_no}</td>
+                  <td class="border border-slate-400 px-1.5 py-1.5 font-medium truncate">${eq.name.replace('Infusion pump ', 'IFP ')}</td>
+                  ${shifts.map(s => cellHtml(eq, s.key)).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div class="sig-block grid grid-cols-4 gap-3 text-center text-[11px] pt-4 mt-auto">
+            <div><p>ลงชื่อ ..............................</p><p class="font-bold mt-1">(${shiftSigner('เวรเช้า (08:30)')})</p><p class="text-slate-600">ผู้ตรวจเวรเช้า</p></div>
+            <div><p>ลงชื่อ ..............................</p><p class="font-bold mt-1">(${shiftSigner('เวรบ่าย (16:00)')})</p><p class="text-slate-600">ผู้ตรวจเวรบ่าย</p></div>
+            <div><p>ลงชื่อ ..............................</p><p class="font-bold mt-1">(${shiftSigner('เวรดึก (00:00)')})</p><p class="text-slate-600">ผู้ตรวจเวรดึก</p></div>
+            <div><p>ลงชื่อ ..............................</p><p class="font-bold mt-1">(..............................)</p><p class="text-slate-600">หัวหน้าหน่วยงาน / ผู้ตรวจสอบ</p></div>
+          </div>
+        `;
+      } else if (state.reportMode === 'daily_monthly') {
+        const mEl = document.getElementById('report-daily-month');
+        const ym = (mEl && mEl.value) ? mEl.value : '2026-12';
+        const [yy, mm] = ym.split('-').map(Number);
+        const daysInMonth = new Date(yy, mm, 0).getDate();
+        const thMonths = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+        const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+        const dayMark = (eqId, d) => {
+          const ds = `${ym}-${String(d).padStart(2,'0')}`;
+          const hits = state.checks.filter(c => String(c.check_date).slice(0,10) === ds && c.equip_id === eqId);
+          if (!hits.length) return '<span class="text-slate-300">·</span>';
+          const hasIssue = hits.some(h => h.result === 'issue');
+          const shiftsDone = [];
+          if (hits.some(h => h.shift.includes('เช้า'))) shiftsDone.push('ช');
+          if (hits.some(h => h.shift.includes('บ่าย'))) shiftsDone.push('บ');
+          if (hits.some(h => h.shift.includes('ดึก'))) shiftsDone.push('ด');
+          return hasIssue
+            ? `<span class="font-bold text-rose-700 bg-rose-50 px-0.5 rounded">✗</span>`
+            : `<span class="font-bold text-emerald-700" title="${shiftsDone.join('/')}">✓</span>`;
+        };
+        const monthChecks = state.checks.filter(c => String(c.check_date).startsWith(ym));
+        const inspectors = [...new Set(monthChecks.map(c => c.inspector_name))];
+        el.innerHTML = `
+          <div class="border-b-2 border-slate-900 pb-2 mb-3 flex justify-between items-end gap-4">
+            <div>
+              <h2 class="text-lg font-bold text-slate-900">ตารางคุมการตรวจเช็กเครื่องมือแพทย์ประจำเดือน (1–${daysInMonth})</h2>
+              <p class="text-xs text-slate-600">ศูนย์เครื่องมือแพทย์ · รพ.สิงหนคร · ประจำเดือน <strong>${thMonths[mm-1]} พ.ศ. ${yy + 543}</strong></p>
+            </div>
+            <p class="text-[11px] font-num text-slate-500">สัญลักษณ์: ✓ ปกติ (ช/บ/ด) &nbsp;|&nbsp; ✗ ผิดปกติ &nbsp;|&nbsp; · ยังไม่มีบันทึก</p>
+          </div>
+          <table class="w-full text-[9px] border-collapse border border-slate-400 mb-3">
+            <thead class="bg-slate-100">
+              <tr>
+                <th class="border border-slate-400 px-1 py-1.5 text-center w-6">ที่</th>
+                <th class="border border-slate-400 px-1.5 py-1.5 text-left w-24">เลขครุภัณฑ์</th>
+                <th class="border border-slate-400 px-1.5 py-1.5 text-left w-32">ชื่อเครื่อง</th>
+                ${days.map(d => `<th class="border border-slate-400 px-0.5 py-1 text-center font-num w-5">${d}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              ${state.equipment.map((eq, idx) => `
+                <tr>
+                  <td class="border border-slate-400 px-1 py-1.5 text-center font-num">${idx + 1}</td>
+                  <td class="border border-slate-400 px-1 py-1.5 font-num truncate">${eq.asset_no}</td>
+                  <td class="border border-slate-400 px-1 py-1.5 truncate font-medium">${eq.name.replace('Infusion pump ', 'IFP ')}</td>
+                  ${days.map(d => `<td class="border border-slate-400 px-0.5 py-1 text-center">${dayMark(eq.equip_id, d)}</td>`).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div class="text-[10px] text-slate-600 mb-3">
+            <strong>ผู้ตรวจเช็กในเดือนนี้:</strong> ${inspectors.length ? inspectors.join(' · ') : 'ยังไม่มีบันทึกในเดือนที่เลือก'}
+          </div>
+          <div class="sig-block grid grid-cols-2 gap-8 text-center text-[11px] pt-4 mt-auto">
+            <div><p>ลงชื่อ ..........................................</p><p class="font-bold mt-1">(${state.activeStaff})</p><p class="text-slate-600">ผู้จัดทำสรุปรายเดือน</p></div>
+            <div><p>ลงชื่อ ..........................................</p><p class="font-bold mt-1">(..........................................)</p><p class="text-slate-600">หัวหน้าหน่วยงาน / ผู้ตรวจสอบ</p></div>
+          </div>
+        `;
+      } else {
+        el.innerHTML = `
+          <div class="border-b-2 border-slate-900 pb-3 mb-4"><h2 class="text-xl font-bold">สรุปการยืม-คืนเครื่องมือแพทย์</h2><p class="text-xs text-slate-600">พิมพ์เมื่อ ${thaiDate(TODAY)}</p></div>
+          <table class="w-full text-xs border-collapse border border-slate-400">
+            <thead class="bg-slate-100"><tr><th class="border border-slate-400 px-2 py-2">เลขที่</th><th class="border border-slate-400 px-2 py-2">เครื่องมือ</th><th class="border border-slate-400 px-2 py-2">ผู้ยืม</th><th class="border border-slate-400 px-2 py-2">ผู้ให้ยืม</th><th class="border border-slate-400 px-2 py-2">ผู้รับคืน/วันที่คืน</th><th class="border border-slate-400 px-2 py-2">สถานะ</th></tr></thead>
+            <tbody>${state.loans.map(l => `<tr><td class="border border-slate-400 px-2 py-1.5 font-num">${l.loan_id}</td><td class="border border-slate-400 px-2 py-1.5">${getEquip(l.equip_id).name}</td><td class="border border-slate-400 px-2 py-1.5">${l.borrower_name}</td><td class="border border-slate-400 px-2 py-1.5">${l.lender_name}</td><td class="border border-slate-400 px-2 py-1.5">${l.status==='returned'?`${l.receiver_name} (${thaiDate(l.return_date)})`:'-'}</td><td class="border border-slate-400 px-2 py-1.5 text-center">${l.status==='returned'?'คืนแล้ว':isOverdue(l)?'เกินกำหนด':'กำลังยืม'}</td></tr>`).join('')}</tbody>
+          </table>
+        `;
+      }
+    }
+
+
+    // ============== EDIT RECORD HANDLERS ==============
+    function editCurrentReportItem() {
+      const id = document.getElementById('report-item-select').value;
+      if (!id) return;
+      if (state.reportMode === 'slip') openEditLoanModal(id);
+      else if (state.reportMode === 'repair') openEditRepairModal(id);
+    }
+
+    function openEditLoanModal(loanId) {
+      const l = state.loans.find(x => x.loan_id === loanId);
+      if (!l) return;
+      const eq = getEquip(l.equip_id);
+      document.getElementById('el-id').value = l.loan_id;
+      document.getElementById('el-summary').textContent = `${l.loan_id} · ${eq.name} (${eq.asset_no})`;
+      document.getElementById('el-borrower').value = l.borrower_name || '';
+      document.getElementById('el-phone').value = l.borrower_phone || '';
+      document.getElementById('el-unit').value = l.borrower_unit || '';
+      document.getElementById('el-lender').value = l.lender_name || '';
+      document.getElementById('el-date').value = l.borrow_date || TODAY;
+      document.getElementById('el-due').value = l.due_date || TODAY;
+      document.getElementById('el-note').value = l.note || '';
+      const rf = document.getElementById('el-return-fields');
+      if (l.status === 'returned') {
+        rf.classList.remove('hidden');
+        document.getElementById('el-receiver').value = l.receiver_name || '';
+        document.getElementById('el-return-date').value = l.return_date || TODAY;
+      } else {
+        rf.classList.add('hidden');
+      }
+      showModal('modal-edit-loan');
+    }
+
+    async function submitEditLoan(ev) {
+      ev.preventDefault();
+      const loan_id = document.getElementById('el-id').value;
+      const l = state.loans.find(x => x.loan_id === loan_id);
+      if (!l) return;
+      const payload = {
+        action: 'editLoan',
+        actor: state.activeStaff,
+        loan_id,
+        borrower_name: document.getElementById('el-borrower').value.trim(),
+        borrower_phone: document.getElementById('el-phone').value.trim(),
+        borrower_unit: document.getElementById('el-unit').value.trim(),
+        lender_name: document.getElementById('el-lender').value.trim(),
+        borrow_date: document.getElementById('el-date').value,
+        due_date: document.getElementById('el-due').value,
+        note: document.getElementById('el-note').value.trim()
+      };
+      if (l.status === 'returned') {
+        payload.receiver_name = document.getElementById('el-receiver').value.trim();
+        payload.return_date = document.getElementById('el-return-date').value;
+      }
+      if (getGasUrl()) {
+        try {
+          const res = await callGas(payload);
+          if (res && res.data) Object.assign(state, res.data);
+          closeModal('modal-edit-loan');
+          renderAll();
+          if (document.getElementById('tab-reports').classList.contains('active')) {
+            document.getElementById('report-item-select').value = loan_id;
+            renderReport();
+          }
+          return showToast('แก้ไขใบยืม-คืนลง Google Sheets เรียบร้อย');
+        } catch (err) { return showToast(err.message, 'error'); }
+      }
+      Object.assign(l, payload);
+      closeModal('modal-edit-loan');
+      renderAll();
+      if (document.getElementById('tab-reports').classList.contains('active')) {
+        document.getElementById('report-item-select').value = loan_id;
+        renderReport();
+      }
+      showToast(`แก้ไขใบยืม ${loan_id} เรียบร้อยแล้ว`);
+    }
+
+    function openEditRepairModal(repairId) {
+      const r = state.repairs.find(x => x.repair_id === repairId);
+      if (!r) return;
+      const eq = getEquip(r.equip_id);
+      document.getElementById('er-id').value = r.repair_id;
+      document.getElementById('er-summary').textContent = `${r.repair_id} · ${eq.name} (${eq.asset_no})`;
+      document.getElementById('er-reporter').value = r.reporter_name || '';
+      document.getElementById('er-date').value = r.report_date || TODAY;
+      document.getElementById('er-urgency').value = r.urgency || 'normal';
+      document.getElementById('er-symptom').value = r.symptom || '';
+      document.getElementById('er-tech').value = r.technician || '';
+      document.getElementById('er-cost').value = r.cost || '';
+      document.getElementById('er-note').value = r.resolution_note || '';
+      showModal('modal-edit-repair');
+    }
+
+    async function submitEditRepair(ev) {
+      ev.preventDefault();
+      const repair_id = document.getElementById('er-id').value;
+      const r = state.repairs.find(x => x.repair_id === repair_id);
+      if (!r) return;
+      const payload = {
+        action: 'editRepair',
+        actor: state.activeStaff,
+        repair_id,
+        reporter_name: document.getElementById('er-reporter').value.trim(),
+        report_date: document.getElementById('er-date').value,
+        urgency: document.getElementById('er-urgency').value,
+        symptom: document.getElementById('er-symptom').value.trim(),
+        technician: document.getElementById('er-tech').value.trim(),
+        cost: document.getElementById('er-cost').value,
+        resolution_note: document.getElementById('er-note').value.trim()
+      };
+      if (getGasUrl()) {
+        try {
+          const res = await callGas(payload);
+          if (res && res.data) Object.assign(state, res.data);
+          closeModal('modal-edit-repair');
+          renderAll();
+          if (document.getElementById('tab-reports').classList.contains('active')) {
+            document.getElementById('report-item-select').value = repair_id;
+            renderReport();
+          }
+          return showToast('แก้ไขใบแจ้งซ่อมลง Google Sheets เรียบร้อย');
+        } catch (err) { return showToast(err.message, 'error'); }
+      }
+      Object.assign(r, payload);
+      closeModal('modal-edit-repair');
+      renderAll();
+      if (document.getElementById('tab-reports').classList.contains('active')) {
+        document.getElementById('report-item-select').value = repair_id;
+        renderReport();
+      }
+      showToast(`แก้ไขใบแจ้งซ่อม ${repair_id} เรียบร้อยแล้ว`);
+    }
+
+    function openEditEquipmentModal(equipId) {
+      const e = state.equipment.find(x => x.equip_id === equipId);
+      if (!e) return;
+      document.getElementById('ee-id').value = e.equip_id;
+      document.getElementById('ee-name').value = e.name || '';
+      document.getElementById('ee-asset').value = e.asset_no || '';
+      document.getElementById('ee-loc').value = e.location || '';
+      document.getElementById('ee-cat').value = e.category || '';
+      document.getElementById('ee-cal').value = e.cal_due_date || '';
+      document.getElementById('ee-acc').value = e.accessories || '';
+      document.getElementById('ee-note').value = e.note || '';
+      showModal('modal-edit-equip');
+    }
+
+    async function submitEditEquipment(ev) {
+      ev.preventDefault();
+      const equip_id = document.getElementById('ee-id').value;
+      const e = state.equipment.find(x => x.equip_id === equip_id);
+      if (!e) return;
+      const payload = {
+        action: 'editEquipment',
+        actor: state.activeStaff,
+        equip_id,
+        name: document.getElementById('ee-name').value.trim(),
+        asset_no: document.getElementById('ee-asset').value.trim(),
+        location: document.getElementById('ee-loc').value.trim(),
+        category: document.getElementById('ee-cat').value.trim(),
+        cal_due_date: document.getElementById('ee-cal').value,
+        accessories: document.getElementById('ee-acc').value.trim(),
+        note: document.getElementById('ee-note').value.trim()
+      };
+      if (getGasUrl()) {
+        try {
+          const res = await callGas(payload);
+          if (res && res.data) Object.assign(state, res.data);
+          closeModal('modal-edit-equip');
+          renderAll();
+          return showToast(`แก้ไข ${equip_id} ลง Google Sheets เรียบร้อย`);
+        } catch (err) { return showToast(err.message, 'error'); }
+      }
+      Object.assign(e, payload);
+      closeModal('modal-edit-equip');
+      renderAll();
+      showToast(`แก้ไขข้อมูล ${equip_id} เรียบร้อยแล้ว`);
+    }
+
+
+    // ============== STAFF MANAGEMENT ==============
+    function syncStaffDropdowns() {
+      const ids = ['active-staff', 'check-inspector', 'b-lender', 'r-receiver', 'rp-reporter', 'ur-receiver'];
+      const names = state.staff.map(s => s.full_name).filter(Boolean);
+      if (!names.length) return;
+      ids.forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const cur = sel.value || state.activeStaff;
+        sel.innerHTML = state.staff.map(s => `<option value="${s.full_name}">${s.full_name}</option>`).join('');
+        if (names.includes(cur)) sel.value = cur;
+        else sel.value = names[0];
+      });
+      if (!names.includes(state.activeStaff)) state.activeStaff = names[0];
+    }
+
+    function renderStaff() {
+      const body = document.getElementById('staff-table-body');
+      const cnt = document.getElementById('staff-count');
+      if (!body) return;
+      if (cnt) cnt.textContent = `${state.staff.length} คน`;
+      body.innerHTML = state.staff.length ? state.staff.map(s => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="px-5 py-3 font-num text-xs text-slate-500">${s.staff_id}</td>
+          <td class="px-4 py-3 text-sm font-semibold text-slate-900">${s.full_name}</td>
+          <td class="px-4 py-3 text-xs text-slate-700">${s.position || '-'}</td>
+          <td class="px-4 py-3">${s.role === 'admin' ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-100 text-teal-800">admin</span>' : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">staff</span>'}</td>
+          <td class="px-5 py-3 text-right">
+            <button type="button" onclick="deleteStaff('${s.staff_id}')" class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold">ลบออก</button>
+          </td>
+        </tr>
+      `).join('') : '<tr><td colspan="5" class="px-5 py-8 text-center text-sm text-slate-400">ยังไม่มีรายชื่อเจ้าหน้าที่</td></tr>';
+    }
+
+    async function submitAddStaff(ev) {
+      ev.preventDefault();
+      const payload = {
+        action: 'addStaff',
+        actor: state.activeStaff,
+        full_name: document.getElementById('st-name').value.trim(),
+        position: document.getElementById('st-position').value.trim(),
+        role: document.getElementById('st-role').value
+      };
+      if (!payload.full_name) return;
+      if (getGasUrl()) {
+        try {
+          const res = await callGas(payload);
+          if (res && res.data) Object.assign(state, res.data);
+          ev.target.reset();
+          renderAll();
+          return showToast(`เพิ่มเจ้าหน้าที่ ${payload.full_name} ลง Google Sheets แล้ว`);
+        } catch (err) { return showToast(err.message, 'error'); }
+      }
+      const nextId = 'ST-' + String(state.staff.length + 1).padStart(2, '0');
+      state.staff.push({ staff_id: nextId, full_name: payload.full_name, position: payload.position, role: payload.role, active: 'TRUE' });
+      ev.target.reset();
+      renderAll();
+      showToast(`เพิ่มเจ้าหน้าที่ ${payload.full_name} เรียบร้อยแล้ว`);
+    }
+
+    async function deleteStaff(staffId) {
+      if (state.staff.length <= 1) return showToast('ต้องเหลือเจ้าหน้าที่อย่างน้อย 1 คนในระบบ', 'error');
+      const target = state.staff.find(s => s.staff_id === staffId);
+      if (!target) return;
+      if (getGasUrl()) {
+        try {
+          const res = await callGas({ action: 'deleteStaff', actor: state.activeStaff, staff_id: staffId });
+          if (res && res.data) Object.assign(state, res.data);
+          renderAll();
+          return showToast(`ลบ ${target.full_name} ออกจาก Google Sheets แล้ว`);
+        } catch (err) { return showToast(err.message, 'error'); }
+      }
+      state.staff = state.staff.filter(s => s.staff_id !== staffId);
+      renderAll();
+      showToast(`ลบ ${target.full_name} เรียบร้อยแล้ว`);
+    }
+
+    // ============== INIT ==============
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('check-date').value = TODAY;
+      renderAll();
+      setReportMode('slip');
+      syncFromSheet();
+    });
+  </script>
+</body>
+</html>
